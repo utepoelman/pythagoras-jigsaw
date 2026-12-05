@@ -1,0 +1,3081 @@
+<!DOCTYPE html>
+<html lang="en-NZ">
+<!-- © Ute Poelman. All rights reserved. Terms of use: https://nugget-maths.co.nz/#terms -->
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pythagoras Jigsaw Puzzle — Interactive Geometry Lab</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+      overscroll-behavior: none;
+    }
+    .font-mono-num {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    /* Subtle architectural grid background for the interactive canvas */
+    .blueprint-grid {
+      background-color: #f8fafc;
+      background-image:
+        linear-gradient(to right, rgba(148, 163, 184, 0.14) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(148, 163, 184, 0.14) 1px, transparent 1px),
+        linear-gradient(to right, rgba(148, 163, 184, 0.06) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(148, 163, 184, 0.06) 1px, transparent 1px);
+      background-size: 80px 80px, 80px 80px, 16px 16px, 16px 16px;
+    }
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.95) translateY(8px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .animate-pop-in {
+      animation: popIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    /* Dedicated Print Stylesheet for Certificate of Achievement & Printable Worksheets */
+    @media print {
+      @page {
+        size: A4 landscape;
+        margin: 10mm;
+      }
+      body {
+        background: #ffffff !important;
+        overflow: visible !important;
+        height: auto !important;
+      }
+      body > *:not(.active-print-target) {
+        display: none !important;
+      }
+      #print-certificate-sheet.active-print-target {
+        display: flex !important;
+        position: static !important;
+        inset: auto !important;
+        width: 100% !important;
+        min-height: 184mm !important;
+        box-shadow: none !important;
+        border: none !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        background: #ffffff !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      .ws-page {
+        position: relative;
+        overflow: hidden;
+        break-after: page;
+        page-break-after: always;
+        break-inside: avoid;
+      }
+      .ws-page.ws-page-last {
+        break-after: auto;
+        page-break-after: auto;
+      }
+      #print-worksheet-sheet.active-print-target {
+        display: block !important;
+        position: static !important;
+        inset: auto !important;
+        width: 100% !important;
+        box-shadow: none !important;
+        border: none !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        background: #ffffff !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+    }
+  </style>
+  <style id="dynamic-print-page-style"></style>
+</head>
+<body class="bg-slate-100 text-slate-800 h-screen flex flex-col overflow-hidden">
+
+  <!-- Top Navigation & Control Bar -->
+  <header class="bg-white border-b border-slate-200 px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-sm z-20 shrink-0">
+    <!-- Brand & Title -->
+    <div class="flex items-center gap-2.5">
+      <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shrink-0">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <polygon points="4,20 20,20 4,4" stroke-linejoin="round" />
+          <polyline points="4,15 9,15 9,20" stroke-width="1.8" />
+        </svg>
+      </div>
+      <div>
+        <h1 class="text-sm sm:text-base font-bold text-slate-900 leading-tight">Pythagoras Jigsaw Puzzle</h1>
+        <p class="text-[11px] text-slate-500 hidden sm:block">Rotate, flip &amp; tile right-angled triangles using Pythagoras&rsquo; Theorem</p>
+      </div>
+    </div>
+
+    <!-- Mode Switcher (Small vs Large) -->
+    <div class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200/80">
+      <button id="btn-mode-small" onclick="setMode('small')"
+        class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-white text-indigo-700 shadow-sm">
+        Small (4 Pieces)
+      </button>
+      <button id="btn-mode-large" onclick="setMode('large')"
+        class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-600 hover:text-slate-900">
+        Large (12 Pieces)
+      </button>
+    </div>
+
+    <!-- Action Controls -->
+    <div class="flex items-center gap-1.5 sm:gap-2">
+      <button id="btn-flip-selected" onclick="flipSelectedPiece()" disabled
+        title="Flip selected triangle over (Shortcut: F)"
+        class="px-2.5 sm:px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-indigo-50 hover:border-indigo-300 hover:text-indigo-700 disabled:opacity-40 disabled:pointer-events-none transition flex items-center gap-1.5 shadow-xs">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M12 3v18M8 7l-5 5 5 5M16 7l5 5-5 5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>Flip</span>
+      </button>
+
+      <button id="btn-toggle-labels" onclick="toggleLabels()"
+        title="Show or hide side length labels"
+        class="px-2.5 sm:px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition flex items-center gap-1.5">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M4 7h16M4 17h16M7 4v16M17 4v16" stroke-linecap="round"/>
+        </svg>
+        <span class="hidden md:inline">Lengths</span>
+      </button>
+
+      <button onclick="scramblePuzzle()"
+        title="Scramble all puzzle pieces"
+        class="px-2.5 sm:px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition flex items-center gap-1.5 shadow-xs">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polyline points="16 3 21 3 21 8"/>
+          <line x1="4" y1="20" x2="21" y2="3"/>
+          <polyline points="21 16 21 21 16 21"/>
+          <line x1="15" y1="15" x2="21" y2="21"/>
+          <line x1="4" y1="4" x2="9" y2="9"/>
+        </svg>
+        <span class="hidden sm:inline">Scramble</span>
+      </button>
+
+      <button onclick="openWorksheetModal()"
+        title="Print double-sided cut-out jigsaw sheets (A4 / A3)"
+        class="px-2.5 sm:px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold border border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 transition flex items-center gap-1.5 shadow-xs">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polyline points="6 9 6 2 18 2 18 9"/>
+          <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
+          <rect x="6" y="14" width="12" height="8"/>
+        </svg>
+        <span class="hidden sm:inline">Print Worksheet</span>
+      </button>
+
+      <button onclick="toggleHelpModal(true)"
+        title="How to play &amp; geometry rules"
+        class="p-1.5 sm:px-2.5 sm:py-1.5 rounded-xl text-xs sm:text-sm font-semibold border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 transition flex items-center gap-1">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="10"/>
+          <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" stroke-linecap="round"/>
+          <line x1="12" y1="17" x2="12.01" y2="17" stroke-linecap="round"/>
+        </svg>
+        <span class="hidden md:inline">Guide</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Interactive Geometry Workspace -->
+  <main id="arena-container" style="flex: 1 1 auto; min-height: 450px; position: relative; overflow: hidden;" class="w-full blueprint-grid">
+    <canvas id="puzzle-canvas" class="w-full h-full block"></canvas>
+
+    <!-- Bottom HUD Bar: Progress Status & Selected Piece Controls -->
+    <div class="absolute bottom-3 left-3 right-3 sm:left-5 sm:right-5 flex flex-col sm:flex-row items-stretch sm:items-end justify-between gap-2.5 pointer-events-none z-10">
+      <!-- Placement Status Pill (No seam-validity spoiler count) -->
+      <div class="bg-white/95 backdrop-blur-xs border border-slate-200/90 rounded-2xl px-3.5 py-2.5 shadow-md pointer-events-auto flex items-center justify-between sm:justify-start gap-3">
+        <div class="flex items-center gap-2.5">
+          <span id="status-dot" class="w-3 h-3 rounded-full bg-indigo-500 shrink-0"></span>
+          <div>
+            <div id="status-title" class="text-xs sm:text-sm font-bold text-slate-800">0 / 4 Pieces Inside Target</div>
+            <div id="status-subtitle" class="text-[11px] text-slate-500">Drag triangles into the target rectangle</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Selected Piece Rotation & Flip Controls (No equation or flip spoiler shown!) -->
+      <div id="pythagoras-card" class="hidden bg-white/95 backdrop-blur-xs border border-indigo-200 rounded-2xl px-3.5 py-2.5 shadow-md pointer-events-auto flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2">
+          <span class="text-xs font-semibold text-slate-600">Angle:</span>
+          <span id="piece-angle-readout" class="font-mono-num text-xs font-bold text-indigo-700 min-w-[2.5rem]">0°</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button onclick="nudgeRotation(-15)" title="Rotate 15° anti-clockwise"
+            class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-indigo-100 text-slate-700 hover:text-indigo-700 text-xs font-bold font-mono-num transition">
+            -15°
+          </button>
+          <button onclick="nudgeRotation(15)" title="Rotate 15° clockwise"
+            class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-indigo-100 text-slate-700 hover:text-indigo-700 text-xs font-bold font-mono-num transition">
+            +15°
+          </button>
+          <button onclick="flipSelectedPiece()" title="Flip triangle over (F)"
+            class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition">
+            Flip
+          </button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Prove Your Solution! Triangle-by-Triangle Pythagorean Verification & Certificate Modal -->
+  <div id="proof-modal" style="display: none;" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-white rounded-3xl max-w-xl w-full p-5 sm:p-6 shadow-2xl border border-slate-200 animate-pop-in max-h-[94vh] flex flex-col">
+      <!-- Modal Header -->
+      <div class="flex items-start justify-between gap-3 pb-3 border-b border-slate-100 shrink-0">
+        <div class="flex items-center gap-3">
+          <div id="proof-header-icon" class="w-11 h-11 rounded-2xl bg-indigo-100 text-indigo-600 flex items-center justify-center shrink-0">
+            <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <polygon points="4,20 20,20 4,4" stroke-linejoin="round" />
+              <polyline points="4,15 9,15 9,20" stroke-width="1.8" />
+            </svg>
+          </div>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h2 id="proof-modal-title" class="text-lg sm:text-xl font-extrabold text-slate-900">Prove Your Solution!</h2>
+              <span id="qed-badge" class="hidden px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-700 border border-emerald-300">
+                Q.E.D. — Proven!
+              </span>
+            </div>
+            <p id="proof-modal-subtitle" class="text-xs text-slate-500 mt-0.5">
+              Step through each triangle and confirm its Pythagorean equation <span class="font-mono-num font-semibold text-slate-700">a² + b² = c²</span>.
+            </p>
+          </div>
+        </div>
+        <button onclick="closeProofModal()" title="Return to workspace" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M18 6L6 18M6 6l12 12" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Triangle Progress Pills -->
+      <div id="proof-pills-bar" class="mt-3 flex flex-wrap items-center gap-1.5 shrink-0"></div>
+
+      <!-- Active Triangle Proof Stage -->
+      <div id="proof-active-stage" class="mt-3 flex-1 overflow-y-auto space-y-3">
+        <!-- Triangle Diagram Card -->
+        <div class="bg-slate-50 border border-slate-200/90 rounded-2xl p-3 flex flex-col items-center">
+          <div class="w-full flex items-center justify-between text-xs font-bold text-slate-600 mb-1 px-1">
+            <span id="proof-tri-label">Triangle 1 of 4</span>
+            <span class="text-[11px] font-medium text-slate-400">Calculate the side marked <span class="font-mono-num font-bold text-indigo-600">?</span></span>
+          </div>
+          <canvas id="proof-triangle-canvas" class="w-full h-44 rounded-xl bg-white border border-slate-200/70"></canvas>
+        </div>
+
+        <!-- [  ]² + [  ]² = [  ]² Template -->
+        <div class="bg-indigo-50/60 border border-indigo-200/80 rounded-2xl p-3.5 text-center">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-indigo-800 mb-2.5">
+            Enter all three side lengths to prove the right-angled triangle:
+          </div>
+          <div class="flex items-center justify-center gap-1.5 sm:gap-2 flex-wrap">
+            <div class="inline-flex items-start">
+              <input id="proof-in-a" type="number" inputmode="numeric" placeholder="a"
+                onkeydown="if(event.key==='Enter') confirmCurrentTriangleProof()"
+                class="w-16 sm:w-20 px-2 py-1.5 rounded-xl border-2 border-slate-300 bg-white font-mono-num text-base font-bold text-center text-slate-900 focus:outline-none focus:border-indigo-600" />
+              <span class="font-mono-num text-sm font-extrabold text-slate-700 ml-0.5 -mt-0.5">2</span>
+            </div>
+            <span class="font-mono-num text-lg font-extrabold text-slate-700">+</span>
+            <div class="inline-flex items-start">
+              <input id="proof-in-b" type="number" inputmode="numeric" placeholder="b"
+                onkeydown="if(event.key==='Enter') confirmCurrentTriangleProof()"
+                class="w-16 sm:w-20 px-2 py-1.5 rounded-xl border-2 border-slate-300 bg-white font-mono-num text-base font-bold text-center text-slate-900 focus:outline-none focus:border-indigo-600" />
+              <span class="font-mono-num text-sm font-extrabold text-slate-700 ml-0.5 -mt-0.5">2</span>
+            </div>
+            <span class="font-mono-num text-lg font-extrabold text-slate-700">=</span>
+            <div class="inline-flex items-start">
+              <input id="proof-in-c" type="number" inputmode="numeric" placeholder="c"
+                onkeydown="if(event.key==='Enter') confirmCurrentTriangleProof()"
+                class="w-16 sm:w-20 px-2 py-1.5 rounded-xl border-2 border-slate-300 bg-white font-mono-num text-base font-bold text-center text-slate-900 focus:outline-none focus:border-indigo-600" />
+              <span class="font-mono-num text-sm font-extrabold text-slate-700 ml-0.5 -mt-0.5">2</span>
+            </div>
+          </div>
+
+          <!-- Feedback Banner -->
+          <div id="proof-feedback" class="hidden mt-3 text-xs font-semibold rounded-xl px-3 py-2 text-left"></div>
+        </div>
+
+        <!-- Optional Square / Square-Root Scratchpad Helper -->
+        <div class="bg-slate-50 border border-slate-200/80 rounded-2xl p-2.5 sm:px-3.5 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5 text-xs font-semibold text-slate-600">
+            <svg class="w-4 h-4 text-indigo-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="4" y="2" width="16" height="20" rx="2"/>
+              <line x1="8" y1="6" x2="16" y2="6"/>
+              <line x1="8" y1="10" x2="10" y2="10"/><line x1="14" y1="10" x2="16" y2="10"/>
+              <line x1="8" y1="14" x2="10" y2="14"/><line x1="14" y1="14" x2="16" y2="14"/>
+              <line x1="8" y1="18" x2="10" y2="18"/><line x1="14" y1="18" x2="16" y2="18"/>
+            </svg>
+            <span>Scratchpad:</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5 text-xs">
+            <input id="calc-x" type="number" placeholder="x" oninput="updateScratchpad()"
+              class="w-16 px-2 py-1 rounded-lg border border-slate-300 bg-white font-mono-num text-center text-slate-800 focus:outline-none focus:border-indigo-500" />
+            <span class="font-mono-num text-slate-500">→ x² =</span>
+            <span id="calc-sq" class="font-mono-num font-bold text-indigo-700 min-w-[3.5rem]">—</span>
+            <span class="text-slate-300">|</span>
+            <span class="font-mono-num text-slate-500">√x =</span>
+            <span id="calc-sqrt" class="font-mono-num font-bold text-emerald-700 min-w-[3rem]">—</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Q.E.D. Completed & Certificate Stage (Hidden until all triangles confirmed) -->
+      <div id="proof-completed-stage" class="hidden mt-3 flex-1 overflow-y-auto space-y-3">
+        <!-- Name Prompt Card (Visible only before name is permanently locked) -->
+        <div id="cert-name-entry-box" class="bg-amber-50/90 border border-amber-300 rounded-2xl p-4 space-y-2.5">
+          <div class="flex items-start gap-2.5">
+            <div class="w-8 h-8 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0 mt-0.5">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <circle cx="12" cy="8" r="6"/>
+                <path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/>
+              </svg>
+            </div>
+            <div>
+              <h3 class="text-sm font-extrabold text-slate-900">Claim Your Certificate of Achievement</h3>
+              <p class="text-xs text-slate-600 mt-0.5">
+                Enter your full name to appear on your certificate. To ensure each learner earns their own certificate, your name will be <strong>permanently locked</strong> once confirmed and cannot be changed later.
+              </p>
+            </div>
+          </div>
+
+          <div class="flex flex-col sm:flex-row gap-2 pt-1">
+            <input id="cert-student-name-input" type="text" maxlength="60" autocomplete="name"
+              placeholder="Enter your full name (e.g., Aroha Williams)"
+              onkeydown="if(event.key==='Enter') lockCertificateName()"
+              class="flex-1 px-3 py-2 rounded-xl border-2 border-amber-300 bg-white text-sm font-semibold text-slate-900 focus:outline-none focus:border-indigo-600" />
+            <button id="btn-lock-cert-name" onclick="lockCertificateName()"
+              class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold shadow-xs transition shrink-0">
+              Confirm &amp; Issue Certificate
+            </button>
+          </div>
+          <div id="cert-name-error" class="hidden text-xs font-semibold text-rose-700"></div>
+        </div>
+
+        <!-- Locked Certificate Preview Card (Shown once name is locked) -->
+        <div id="cert-locked-preview-box" class="hidden space-y-2.5">
+          <div class="relative rounded-2xl border-2 border-amber-400/80 bg-gradient-to-br from-amber-50/70 via-white to-indigo-50/50 p-4 sm:p-5 text-center shadow-inner overflow-hidden">
+            <div class="text-[10px] font-extrabold uppercase tracking-[0.22em] text-amber-700">
+              Certificate of Mathematical Achievement
+            </div>
+            <div class="text-xs text-slate-500 mt-1">This certifies that</div>
+            <div id="cert-preview-name" class="mt-1 text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight border-b-2 border-slate-300/80 pb-1.5 mx-auto max-w-sm">
+              —
+            </div>
+            <p id="cert-preview-body" class="mt-2 text-xs text-slate-600 leading-relaxed max-w-md mx-auto">
+              has successfully solved the Pythagoras Jigsaw Puzzle and rigorously proved every right-angled triangle using Pythagoras&rsquo; Theorem.
+            </p>
+            <div class="mt-3 pt-2.5 border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 font-mono-num">
+              <span id="cert-preview-date">Date: —</span>
+              <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold">Q.E.D. Verified</span>
+              <span id="cert-preview-code">Ref: —</span>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between gap-2 bg-slate-100 border border-slate-200 rounded-xl px-3 py-2 text-[11px] text-slate-600">
+            <span class="flex items-center gap-1.5 font-semibold">
+              <svg class="w-3.5 h-3.5 text-slate-500 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+                <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+              </svg>
+              <span>Recipient name is permanently locked for this browser.</span>
+            </span>
+            <button onclick="printCertificate()"
+              class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition flex items-center gap-1.5 shrink-0">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <polyline points="6 9 6 2 18 2 18 9"/>
+                <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
+                <rect x="6" y="14" width="12" height="8"/>
+              </svg>
+              <span>Print Certificate</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Verified Pythagorean Equations Summary -->
+        <details class="bg-slate-50 border border-slate-200 rounded-2xl px-3.5 py-2.5 text-xs">
+          <summary class="font-bold text-slate-700 cursor-pointer select-none">
+            View Verified Pythagorean Equations (<span id="proof-summary-count">4</span> Triangles)
+          </summary>
+          <div id="proof-summary-list" class="mt-2 space-y-1.5"></div>
+        </details>
+      </div>
+
+      <!-- Bottom Progress & Completion Actions -->
+      <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2.5 shrink-0">
+        <div id="proof-progress-text" class="text-xs font-semibold text-slate-600">
+          0 of 4 triangles confirmed
+        </div>
+        <div class="flex items-center gap-2 justify-end">
+          <button id="btn-proof-confirm" onclick="confirmCurrentTriangleProof()"
+            class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 shadow-xs transition">
+            Confirm Equation
+          </button>
+          <button id="btn-proof-scramble" onclick="closeProofModal(); scramblePuzzle();"
+            class="hidden px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold border border-slate-300 text-slate-700 hover:bg-slate-50 transition">
+            Find Another Solution
+          </button>
+          <button id="btn-proof-next" onclick="closeProofModal(); setMode('large');"
+            class="hidden px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm transition">
+            Try Large Puzzle (12)
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Dedicated Printable Certificate Sheet (Hidden on screen; shown exclusively during @media print) -->
+  <section id="print-certificate-sheet" class="hidden flex-col justify-between bg-white text-slate-900">
+    <div class="w-full h-full border-[6px] border-double border-slate-800 p-8 flex flex-col justify-between relative">
+      <div class="flex items-center justify-between border-b-2 border-amber-500/70 pb-4">
+        <div class="flex items-center gap-3">
+          <svg class="w-11 h-11 text-indigo-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polygon points="3,21 21,21 3,3" stroke-linejoin="round" />
+            <polyline points="3,15 9,15 9,21" stroke-width="1.8" />
+          </svg>
+          <div>
+            <div class="text-xs font-extrabold uppercase tracking-[0.25em] text-indigo-700">Interactive Geometry &amp; Maths Lab</div>
+            <div class="text-sm font-bold text-slate-600">Pythagoras Jigsaw Puzzle</div>
+          </div>
+        </div>
+        <div class="px-4 py-1.5 rounded-full border-2 border-emerald-700 text-emerald-800 font-mono-num text-sm font-extrabold tracking-wider">
+          Q.E.D. • PROVEN
+        </div>
+      </div>
+
+      <div class="my-auto py-8 text-center space-y-4">
+        <div class="text-sm font-extrabold uppercase tracking-[0.32em] text-amber-700">
+          Certificate of Achievement
+        </div>
+        <p class="text-base text-slate-600 italic">This is to certify that</p>
+        <div id="print-cert-recipient" class="text-4xl font-extrabold text-slate-900 tracking-tight border-b-2 border-slate-800 pb-2 px-8 inline-block min-w-[320px]">
+          —
+        </div>
+        <p id="print-cert-description" class="text-base text-slate-700 max-w-2xl mx-auto leading-relaxed pt-2">
+          has successfully assembled the Pythagoras Jigsaw Puzzle and verified every right-angled triangle using <strong class="font-mono-num">a² + b² = c²</strong>.
+        </p>
+        <div id="print-cert-equations" class="pt-3 max-w-2xl mx-auto flex flex-wrap justify-center gap-2 text-xs font-mono-num text-slate-700"></div>
+      </div>
+
+      <div class="border-t-2 border-slate-300 pt-4 flex items-end justify-between text-xs text-slate-600">
+        <div>
+          <div class="font-bold text-slate-800">Date Awarded</div>
+          <div id="print-cert-date" class="font-mono-num mt-0.5">—</div>
+        </div>
+        <div class="text-center">
+          <div class="font-mono-num font-bold text-slate-800">a² + b² = c²</div>
+          <div class="text-[11px] text-slate-500">Geometric Jigsaw &amp; Deductive Proof</div>
+        </div>
+        <div class="text-right">
+          <div class="font-bold text-slate-800">Verification Reference</div>
+          <div id="print-cert-ref" class="font-mono-num mt-0.5">—</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Dedicated Printable Classroom Worksheet Sheet (Hidden on screen; shown exclusively during @media print) -->
+  <section id="print-worksheet-sheet" class="hidden bg-white text-slate-900">
+    <div id="print-worksheet-container" class="w-full"></div>
+  </section>
+
+  <!-- Teacher Printable Worksheet Configuration Modal -->
+  <div id="worksheet-modal" style="display: none;" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-white rounded-3xl max-w-4xl w-full p-5 sm:p-6 shadow-2xl border border-slate-200 animate-pop-in max-h-[94vh] flex flex-col">
+      <div class="flex items-start justify-between gap-3 pb-3 border-b border-slate-100 shrink-0">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+            <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
+              <circle cx="6" cy="6" r="3"/>
+              <circle cx="6" cy="18" r="3"/>
+              <line x1="20" y1="4" x2="8.12" y2="15.88"/>
+              <line x1="14.47" y1="14.48" x2="20" y2="20"/>
+              <line x1="8.12" y1="8.12" x2="12" y2="12"/>
+            </svg>
+          </div>
+          <div>
+            <h2 class="text-lg sm:text-xl font-extrabold text-slate-900">Print Classroom Worksheet</h2>
+            <p class="text-xs text-slate-500 mt-0.5">
+              Generate a double-sided cut-out jigsaw: separate pieces, some printed mirrored so they must be flipped over.
+            </p>
+          </div>
+        </div>
+        <button onclick="closeWorksheetModal()" title="Close worksheet options" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M18 6L6 18M6 6l12 12" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Format Options -->
+      <div class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-2.5 shrink-0">
+        <button id="ws-opt-small-a4" onclick="selectWorksheetOption('small-a4')"
+          class="text-left p-3.5 rounded-2xl border-2 border-indigo-600 bg-indigo-50/70 transition flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between gap-1">
+              <span class="text-xs font-extrabold uppercase tracking-wider text-indigo-700">A4 &middot; Double-sided</span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">2 pages</span>
+            </div>
+            <div class="text-sm font-bold text-slate-900 mt-1">Small Puzzle (4 Pieces)</div>
+            <p class="text-[11px] text-slate-600 mt-1 leading-snug">
+              Separate coloured triangles to cut out, with half printed mirrored so they must be flipped. The 16 &times; 24 target size is given in units and millimetres.
+            </p>
+          </div>
+        </button>
+
+        <button id="ws-opt-large-a3" onclick="selectWorksheetOption('large-a3')"
+          class="text-left p-3.5 rounded-2xl border-2 border-slate-200 bg-white hover:border-slate-300 transition flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between gap-1">
+              <span class="text-xs font-extrabold uppercase tracking-wider text-amber-700">A3 &middot; Double-sided</span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">2 pages</span>
+            </div>
+            <div class="text-sm font-bold text-slate-900 mt-1">Large Puzzle (12 Pieces)</div>
+            <p class="text-[11px] text-slate-600 mt-1 leading-snug">
+              Twelve separate coloured triangles, half printed mirrored. The 215 &times; 264 target is 215 &times; 264&nbsp;mm at full size.
+            </p>
+          </div>
+        </button>
+      </div>
+
+      <!-- Live Worksheet Preview -->
+      <div class="mt-4 flex-1 overflow-y-auto bg-slate-100 border border-slate-200 rounded-2xl p-3 flex flex-col items-center">
+        <div class="w-full flex items-center justify-between text-[11px] font-semibold text-slate-500 mb-2 px-1">
+          <span id="ws-preview-caption">Preview</span>
+          <button onclick="reshuffleWorksheetPreview()" class="text-indigo-600 hover:text-indigo-800 font-bold underline">
+            Re-scramble Layout
+          </button>
+        </div>
+        <div id="ws-live-preview-box" class="w-full bg-white rounded-xl shadow-sm border border-slate-200 p-2 overflow-hidden"></div>
+      </div>
+
+      <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2 shrink-0">
+        <p class="text-[11px] text-slate-500">
+          Print tip: choose <strong id="ws-paper-tip">A4 Portrait</strong>, 100% scale, margins <em>None</em>, and <strong>two-sided &mdash; flip on long edge</strong>.
+        </p>
+        <div class="flex items-center gap-2 shrink-0">
+          <button onclick="closeWorksheetModal()"
+            class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold border border-slate-300 text-slate-700 hover:bg-slate-50 transition">
+            Cancel
+          </button>
+          <button onclick="printSelectedWorksheet()"
+            class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition flex items-center gap-1.5">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <polyline points="6 9 6 2 18 2 18 9"/>
+              <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
+              <rect x="6" y="14" width="12" height="8"/>
+            </svg>
+            <span>Print Worksheet</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Help & Mathematical Guide Modal -->
+  <div id="help-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 animate-pop-in max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <h2 class="text-lg font-extrabold text-slate-900">How to Play &amp; Geometry Rules</h2>
+        <button onclick="toggleHelpModal(false)" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M18 6L6 18M6 6l12 12" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="mt-4 space-y-3.5 text-sm text-slate-600 leading-relaxed">
+        <div class="bg-indigo-50/70 border border-indigo-100 rounded-2xl p-3.5">
+          <h3 class="font-bold text-indigo-950 text-xs uppercase tracking-wider mb-1">1. Goal of the Puzzle</h3>
+          <p class="text-xs sm:text-sm text-indigo-900">
+            Arrange all right-angled triangles completely inside the dashed target rectangle with <strong>no gaps</strong> and <strong>no overlaps</strong>, then prove the missing side lengths using Pythagoras&rsquo; Theorem to earn your Certificate of Achievement.
+          </p>
+        </div>
+
+        <div>
+          <h3 class="font-bold text-slate-800 text-xs uppercase tracking-wider mb-1.5">2. Controls &amp; Close-Proximity Alignment</h3>
+          <ul class="space-y-1.5 text-xs sm:text-sm">
+            <li class="flex items-start gap-2">
+              <span class="font-bold text-indigo-600">• Move &amp; Align:</span>
+              <span>Drag any triangle. When brought close to a corner of the target rectangle or any edge of another piece, it clicks flush into alignment—so you must still verify with <span class="font-mono-num font-semibold">a² + b² = c²</span> whether the side lengths truly match!</span>
+            </li>
+            <li class="flex items-start gap-2">
+              <span class="font-bold text-indigo-600">• Rotate:</span>
+              <span>Select a triangle and drag the <strong>circular rotation handle</strong> to rotate smoothly to any angle clockwise or anti-clockwise (or use <kbd class="px-1.5 py-0.5 bg-slate-100 border rounded text-xs">←</kbd> / <kbd class="px-1.5 py-0.5 bg-slate-100 border rounded text-xs">→</kbd> arrow keys).</span>
+            </li>
+            <li class="flex items-start gap-2">
+              <span class="font-bold text-indigo-600">• Flip Over:</span>
+              <span>Right-angled triangles with unequal legs are chiral—click <strong>Flip</strong>, press <kbd class="px-1.5 py-0.5 bg-slate-100 border rounded text-xs">F</kbd>, or double-click a piece to mirror it.</span>
+            </li>
+          </ul>
+        </div>
+
+        <div>
+          <h3 class="font-bold text-slate-800 text-xs uppercase tracking-wider mb-1.5">3. Two Given Sides &amp; Proof Challenge</h3>
+          <p class="text-xs sm:text-sm">
+            Each piece intentionally displays only <strong>two</strong> of its three side lengths! Use <span class="font-mono-num font-semibold">a² + b² = c²</span> to work out whether an unlabelled edge matches an adjacent piece or adds up to an outer rectangle dimension (such as <span class="font-mono-num font-semibold">84 + 180 = 264</span>).
+          </p>
+          <p class="text-xs sm:text-sm mt-2">
+            In <strong>Large Mode (12 Pieces)</strong>, there is more than one valid way to arrange the triangles inside the target rectangle—any complete, non-overlapping tiling unlocks the <strong>Prove Your Solution</strong> challenge!
+          </p>
+        </div>
+      </div>
+
+      <div class="mt-5 pt-3 border-t border-slate-100 flex justify-end">
+        <button onclick="toggleHelpModal(false)" class="px-5 py-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 transition">
+          Start Puzzling
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * PYTHAGORAS JIGSAW PUZZLE ENGINE (New Zealand English Edition)
+     * ------------------------------------------------------------------------
+     * Core Pedagogical Rules:
+     *   - Each right-angled triangle displays ONLY TWO of its three side lengths.
+     *   - No equations, flipped-state badges, or green/red seam hints are shown
+     *     during assembly so learners must apply a² + b² = c² themselves.
+     *   - Unbiased close-proximity snapping: whenever a right-angle corner or any
+     *     triangle edge is brought close to a target corner/wall or ANY edge of
+     *     another triangle, it clicks cleanly flush into alignment—EVEN IF the
+     *     side lengths differ or the placement does not lead to a global solution.
+     *   - Global solution detection checks full containment inside the target
+     *     rectangle, zero pairwise polygon overlaps (SAT), and exact area match,
+     *     accepting any valid rotation, reflection, or rearrangement.
+     */
+
+    const PALETTE = {
+      blue:   { fill: '#93a5f7', stroke: '#1e293b', name: 'Blue' },
+      coral:  { fill: '#f58a8a', stroke: '#1e293b', name: 'Red' },
+      yellow: { fill: '#fae094', stroke: '#1e293b', name: 'Yellow' },
+      green:  { fill: '#a3e675', stroke: '#1e293b', name: 'Green' }
+    };
+
+    // Persistent storage keys for single-name certificate enforcement
+    const CERT_STORAGE_KEYS = {
+      lockedName:  'pyth_nz_locked_recipient_name_v1',
+      smallRecord: 'pyth_nz_cert_record_small_v1',
+      largeRecord: 'pyth_nz_cert_record_large_v1'
+    };
+
+    // Small Mode (4 Pieces forming a simplified 16 x 24 target rectangle)
+    // hiddenEdge: 0 = short leg (a) hidden, 1 = long leg (b) hidden, 2 = hypotenuse (c) hidden
+    const SMALL_MODE_PIECES = [
+      { id: 'S1', group: 'S', a: 7,  b: 24, c: 25, hiddenEdge: 1, color: PALETTE.blue },
+      { id: 'S2', group: 'S', a: 15, b: 20, c: 25, hiddenEdge: 2, color: PALETTE.coral },
+      { id: 'S3', group: 'S', a: 12, b: 16, c: 20, hiddenEdge: 2, color: PALETTE.yellow },
+      { id: 'S4', group: 'S', a: 9,  b: 12, c: 15, hiddenEdge: 2, color: PALETTE.green }
+    ];
+
+    // Large Mode (12 Pieces forming a 215 x 264 target rectangle)
+    // Every internal seam hides at least one side length so learners must calculate a² + b² = c²
+    const LARGE_MODE_PIECES = [
+      // Block A (135 x 264)
+      { id: 'L1',  group: 'L',  a: 135, b: 180, c: 225, hiddenEdge: 1, color: PALETTE.green },
+      { id: 'L2',  group: 'L',  a: 23,  b: 264, c: 265, hiddenEdge: 2, color: PALETTE.blue },
+      { id: 'L3',  group: 'L',  a: 112, b: 84,  c: 140, hiddenEdge: 1, color: PALETTE.yellow },
+      { id: 'L4',  group: 'L',  a: 140, b: 225, c: 265, hiddenEdge: 1, color: PALETTE.coral },
+      // Block B (80 x 120)
+      { id: 'TR1', group: 'TR', a: 35,  b: 120, c: 125, hiddenEdge: 1, color: PALETTE.blue },
+      { id: 'TR2', group: 'TR', a: 75,  b: 100, c: 125, hiddenEdge: 2, color: PALETTE.coral },
+      { id: 'TR3', group: 'TR', a: 60,  b: 80,  c: 100, hiddenEdge: 2, color: PALETTE.yellow },
+      { id: 'TR4', group: 'TR', a: 45,  b: 60,  c: 75,  hiddenEdge: 2, color: PALETTE.green },
+      // Block C (80 x 144)
+      { id: 'BR1', group: 'BR', a: 60,  b: 80,  c: 100, hiddenEdge: 1, color: PALETTE.yellow },
+      { id: 'BR2', group: 'BR', a: 105, b: 100, c: 145, hiddenEdge: 1, color: PALETTE.blue },
+      { id: 'BR3', group: 'BR', a: 63,  b: 84,  c: 105, hiddenEdge: 2, color: PALETTE.green },
+      { id: 'BR4', group: 'BR', a: 17,  b: 144, c: 145, hiddenEdge: 2, color: PALETTE.coral }
+    ];
+
+    // Canvas & Application State
+    const canvas = document.getElementById('puzzle-canvas');
+    const ctx = canvas.getContext('2d');
+    const container = document.getElementById('arena-container');
+
+    let audioCtx = null;
+
+    let state = {
+      mode: 'small', // 'small' (16x24, 4 pieces) or 'large' (215x264, 12 pieces)
+      showLengths: true,
+      pieces: [],
+      selectedId: null,
+      dragMode: null, // 'move' | 'rotate' | null
+      dragOffset: { x: 0, y: 0 },
+      rotateStartAngle: 0,
+      pieceStartAngle: 0,
+      scale: 2.0,
+      targetBox: { x: 0, y: 0, wUnits: 16, hUnits: 24, wPx: 160, hPx: 240 },
+      invalidPieces: new Set(),
+      placedPieces: new Set(),
+      solved: false,
+      proven: false,
+      proofTriggeredForCurrentTile: false,
+      proofStepIndex: 0,
+      verifiedProofs: {},
+      lockedRecipientName: null,
+      certificateRecords: {
+        small: null,
+        large: null
+      },
+      lastSnapKey: '',
+      snapFlashes: []
+    };
+
+    // =========================================================================
+    // PERSISTENT CERTIFICATE NAME LOCKING (SINGLE-NAME POLICY)
+    // =========================================================================
+
+    function loadCertificatePersistence() {
+      try {
+        const savedName = localStorage.getItem(CERT_STORAGE_KEYS.lockedName);
+        if (savedName && savedName.trim().length >= 2) {
+          state.lockedRecipientName = savedName.trim();
+        }
+        const rawSmall = localStorage.getItem(CERT_STORAGE_KEYS.smallRecord);
+        if (rawSmall) {
+          state.certificateRecords.small = JSON.parse(rawSmall);
+        }
+        const rawLarge = localStorage.getItem(CERT_STORAGE_KEYS.largeRecord);
+        if (rawLarge) {
+          state.certificateRecords.large = JSON.parse(rawLarge);
+        }
+      } catch (e) {
+        // Fallback cleanly to in-memory lock if storage is restricted
+      }
+    }
+
+    function saveCertificatePersistence(mode, record) {
+      try {
+        if (state.lockedRecipientName) {
+          localStorage.setItem(CERT_STORAGE_KEYS.lockedName, state.lockedRecipientName);
+        }
+        if (record) {
+          const key = mode === 'small' ? CERT_STORAGE_KEYS.smallRecord : CERT_STORAGE_KEYS.largeRecord;
+          localStorage.setItem(key, JSON.stringify(record));
+        }
+      } catch (e) {
+        // Ignore storage quota or private-browsing errors
+      }
+    }
+
+    function formatNZDate(dateObj = new Date()) {
+      try {
+        return new Intl.DateTimeFormat('en-NZ', {
+          day: 'numeric',
+          month: 'long',
+          year: 'numeric'
+        }).format(dateObj);
+      } catch (e) {
+        const months = [
+          'January', 'February', 'March', 'April', 'May', 'June',
+          'July', 'August', 'September', 'October', 'November', 'December'
+        ];
+        return `${dateObj.getDate()} ${months[dateObj.getMonth()]} ${dateObj.getFullYear()}`;
+      }
+    }
+
+    function generateVerificationRef(mode, name) {
+      const prefix = mode === 'small' ? 'PYTH-4P' : 'PYTH-12P';
+      let hash = 0;
+      const seed = `${mode}:${name}:${Date.now()}`;
+      for (let i = 0; i < seed.length; i++) {
+        hash = ((hash << 5) - hash + seed.charCodeAt(i)) | 0;
+      }
+      const code = Math.abs(hash).toString(36).toUpperCase().padStart(6, '0').slice(0, 6);
+      return `${prefix}-${code}`;
+    }
+
+    // =========================================================================
+    // SUBTLE TACTILE AUDIO & NEUTRAL VISUAL SNAP FEEDBACK
+    // =========================================================================
+
+    function playSnapClickSound(kind = 'edge') {
+      try {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (!AudioContextClass) return;
+          audioCtx = new AudioContextClass();
+        }
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+
+        osc.type = 'triangle';
+        const baseFreq = kind === 'corner' ? 540 : 660;
+        osc.frequency.setValueAtTime(baseFreq, now);
+        osc.frequency.exponentialRampToValueAtTime(165, now + 0.036);
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.13, now + 0.004);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        osc.start(now);
+        osc.stop(now + 0.044);
+      } catch (e) {
+        // Silently ignore audio errors on restricted devices
+      }
+    }
+
+    function triggerSnapFlash(flashObj) {
+      state.snapFlashes.push({
+        ...flashObj,
+        expiresAt: performance.now() + 340
+      });
+      requestAnimationFrame(animateSnapFlashes);
+    }
+
+    function animateSnapFlashes() {
+      const now = performance.now();
+      state.snapFlashes = state.snapFlashes.filter(f => f.expiresAt > now);
+      render();
+      if (state.snapFlashes.length > 0) {
+        requestAnimationFrame(animateSnapFlashes);
+      }
+    }
+
+    // =========================================================================
+    // PIECE GEOMETRY & LAYOUT
+    // =========================================================================
+
+    function createPieceObject(spec, index) {
+      const { a, b, hiddenEdge } = spec;
+      const localVerts = [
+        { x: -a / 3, y: -b / 3 },      // V0: 90-degree corner
+        { x: (2 * a) / 3, y: -b / 3 }, // V1: end of leg a
+        { x: -a / 3, y: (2 * b) / 3 }  // V2: end of leg b
+      ];
+      return {
+        ...spec,
+        showA: hiddenEdge !== 0,
+        showB: hiddenEdge !== 1,
+        showC: hiddenEdge !== 2,
+        localVerts,
+        area: 0.5 * a * b,
+        x: 150,
+        y: 150,
+        angle: 0,
+        flipped: false,
+        zIndex: index + 1
+      };
+    }
+
+    function getPieceWorldVertices(piece) {
+      const cos = Math.cos(piece.angle);
+      const sin = Math.sin(piece.angle);
+      const flipSign = piece.flipped ? -1 : 1;
+      const s = state.scale;
+
+      const pts = piece.localVerts.map(v => {
+        const lx = v.x * flipSign * s;
+        const ly = v.y * s;
+        return {
+          x: piece.x + (lx * cos - ly * sin),
+          y: piece.y + (lx * sin + ly * cos)
+        };
+      });
+
+      const cross = (pts[1].x - pts[0].x) * (pts[2].y - pts[0].y) -
+                    (pts[1].y - pts[0].y) * (pts[2].x - pts[0].x);
+      if (cross < 0) {
+        return [pts[0], pts[2], pts[1]];
+      }
+      return pts;
+    }
+
+    function getCanonicalVertices(piece) {
+      const cos = Math.cos(piece.angle);
+      const sin = Math.sin(piece.angle);
+      const flipSign = piece.flipped ? -1 : 1;
+      const s = state.scale;
+
+      return piece.localVerts.map(pt => {
+        const lx = pt.x * flipSign * s;
+        const ly = pt.y * s;
+        return {
+          x: piece.x + (lx * cos - ly * sin),
+          y: piece.y + (lx * sin + ly * cos)
+        };
+      });
+    }
+
+    function getPieceEdges(piece) {
+      const v = getCanonicalVertices(piece);
+      return [
+        { p1: v[0], p2: v[1], length: piece.a, show: piece.showA, type: 'leg' },
+        { p1: v[1], p2: v[2], length: piece.c, show: piece.showC, type: 'hypotenuse' },
+        { p1: v[2], p2: v[0], length: piece.b, show: piece.showB, type: 'leg' }
+      ];
+    }
+
+    function updateLayoutMetrics(preserveRelativePositions = true) {
+      const rect = container.getBoundingClientRect();
+      const W = Math.max(320, rect.width || container.clientWidth || window.innerWidth || 960);
+      const H = Math.max(450, rect.height || container.clientHeight || (window.innerHeight - 64) || 600);
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.floor(W * dpr);
+      canvas.height = Math.floor(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const oldTarget = { ...state.targetBox };
+      const oldScale = state.scale;
+
+      if (state.mode === 'small') {
+        state.targetBox.wUnits = 16;
+        state.targetBox.hUnits = 24;
+      } else {
+        state.targetBox.wUnits = 215;
+        state.targetBox.hUnits = 264;
+      }
+
+      const isMobile = W < 680;
+      const topMargin = 28;
+      const bottomSafe = isMobile ? 135 : 95;
+      const availH = Math.max(180, H - topMargin - bottomSafe);
+
+      if (isMobile) {
+        const maxTargetW = W * 0.62;
+        const maxTargetH = availH * 0.56;
+        state.scale = Math.min(maxTargetW / state.targetBox.wUnits, maxTargetH / state.targetBox.hUnits);
+        state.targetBox.wPx = state.targetBox.wUnits * state.scale;
+        state.targetBox.hPx = state.targetBox.hUnits * state.scale;
+        state.targetBox.x = (W - state.targetBox.wPx) / 2;
+        state.targetBox.y = topMargin + 14;
+      } else {
+        const maxTargetW = W * 0.42;
+        const maxTargetH = availH * 0.88;
+        state.scale = Math.min(maxTargetW / state.targetBox.wUnits, maxTargetH / state.targetBox.hUnits);
+        state.targetBox.wPx = state.targetBox.wUnits * state.scale;
+        state.targetBox.hPx = state.targetBox.hUnits * state.scale;
+        state.targetBox.x = W - state.targetBox.wPx - Math.max(36, W * 0.05);
+        state.targetBox.y = topMargin + (availH - state.targetBox.hPx) / 2;
+      }
+
+      if (preserveRelativePositions && state.pieces.length > 0 && oldScale > 0) {
+        const ratio = state.scale / oldScale;
+        state.pieces.forEach(p => {
+          if (state.placedPieces.has(p.id)) {
+            const relX = (p.x - oldTarget.x) * ratio;
+            const relY = (p.y - oldTarget.y) * ratio;
+            p.x = state.targetBox.x + relX;
+            p.y = state.targetBox.y + relY;
+          } else {
+            p.x = Math.min(W - 40, Math.max(40, p.x * ratio));
+            p.y = Math.min(H - 60, Math.max(40, p.y * ratio));
+          }
+        });
+      }
+    }
+
+    function setMode(newMode) {
+      closeProofModal();
+      state.mode = newMode;
+      state.selectedId = null;
+      state.solved = false;
+      state.proven = false;
+      state.proofTriggeredForCurrentTile = false;
+      state.lastSnapKey = '';
+
+      const btnSmall = document.getElementById('btn-mode-small');
+      const btnLarge = document.getElementById('btn-mode-large');
+      if (newMode === 'small') {
+        btnSmall.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-white text-indigo-700 shadow-sm';
+        btnLarge.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-600 hover:text-slate-900';
+      } else {
+        btnLarge.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-white text-indigo-700 shadow-sm';
+        btnSmall.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-600 hover:text-slate-900';
+      }
+
+      const specs = newMode === 'small' ? SMALL_MODE_PIECES : LARGE_MODE_PIECES;
+      state.pieces = specs.map((spec, idx) => createPieceObject(spec, idx));
+      updateLayoutMetrics(false);
+      scramblePuzzle();
+      updateInspectorUI();
+    }
+
+    function scramblePuzzle() {
+      closeProofModal();
+      const rect = container.getBoundingClientRect();
+      const W = Math.max(320, rect.width || container.clientWidth || window.innerWidth || 960);
+      const H = Math.max(450, rect.height || container.clientHeight || (window.innerHeight - 64) || 600);
+      const isMobile = W < 680;
+
+      state.solved = false;
+      state.proven = false;
+      state.proofTriggeredForCurrentTile = false;
+      state.lastSnapKey = '';
+
+      let stageXMin, stageXMax, stageYMin, stageYMax;
+      if (isMobile) {
+        stageXMin = 50;
+        stageXMax = Math.max(140, W - 50);
+        stageYMin = state.targetBox.y + state.targetBox.hPx + 50;
+        stageYMax = Math.max(stageYMin + 60, H - 120);
+      } else {
+        stageXMin = 65;
+        stageXMax = Math.max(180, state.targetBox.x - 75);
+        stageYMin = 65;
+        stageYMax = Math.max(180, H - 115);
+      }
+
+      const count = state.pieces.length;
+      const cols = isMobile ? Math.min(4, count) : (count <= 4 ? 2 : 3);
+      const rows = Math.ceil(count / cols);
+      const order = [...Array(count).keys()].sort(() => Math.random() - 0.5);
+
+      order.forEach((pieceIdx, slotIdx) => {
+        const p = state.pieces[pieceIdx];
+        const col = slotIdx % cols;
+        const row = Math.floor(slotIdx / cols);
+
+        const cellW = (stageXMax - stageXMin) / cols;
+        const cellH = (stageYMax - stageYMin) / rows;
+
+        const jitterX = (Math.random() - 0.5) * cellW * 0.42;
+        const jitterY = (Math.random() - 0.5) * cellH * 0.42;
+
+        const rawX = stageXMin + cellW * (col + 0.5) + jitterX;
+        const rawY = stageYMin + cellH * (row + 0.5) + jitterY;
+
+        p.x = Math.min(stageXMax, Math.max(stageXMin, rawX));
+        p.y = Math.min(stageYMax, Math.max(stageYMin, rawY));
+
+        const randomStep = Math.floor(Math.random() * 24) * 15;
+        p.angle = (randomStep * Math.PI) / 180;
+        p.flipped = Math.random() < 0.5;
+        p.zIndex = slotIdx + 1;
+      });
+
+      evaluateBoardGeometry();
+      updateInspectorUI();
+      render();
+    }
+
+    function toggleLabels() {
+      state.showLengths = !state.showLengths;
+      const btn = document.getElementById('btn-toggle-labels');
+      if (state.showLengths) {
+        btn.className = 'px-2.5 sm:px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition flex items-center gap-1.5';
+      } else {
+        btn.className = 'px-2.5 sm:px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 transition flex items-center gap-1.5';
+      }
+      render();
+    }
+
+    function flipSelectedPiece() {
+      const piece = getSelectedPiece();
+      if (!piece) return;
+      piece.flipped = !piece.flipped;
+      state.lastSnapKey = '';
+      evaluateBoardGeometry();
+      updateInspectorUI();
+      render();
+    }
+
+    function nudgeRotation(deltaDegrees) {
+      const piece = getSelectedPiece();
+      if (!piece) return;
+      piece.angle = normalizeAngle(piece.angle + (deltaDegrees * Math.PI) / 180);
+      state.lastSnapKey = '';
+      applyUnbiasedCloseSnap(piece);
+      evaluateBoardGeometry();
+      updateInspectorUI();
+      render();
+    }
+
+    function getSelectedPiece() {
+      if (!state.selectedId) return null;
+      return state.pieces.find(p => p.id === state.selectedId) || null;
+    }
+
+    function bringToFront(piece) {
+      const maxZ = state.pieces.reduce((m, p) => Math.max(m, p.zIndex), 0);
+      piece.zIndex = maxZ + 1;
+    }
+
+    function normalizeAngle(rad) {
+      let a = rad % (Math.PI * 2);
+      if (a < 0) a += Math.PI * 2;
+      return a;
+    }
+
+    function smallestAngleDiff(targetRad, currentRad) {
+      let diff = targetRad - currentRad;
+      while (diff > Math.PI) diff -= 2 * Math.PI;
+      while (diff < -Math.PI) diff += 2 * Math.PI;
+      return diff;
+    }
+
+    // =========================================================================
+    // COMPUTATIONAL GEOMETRY & UNBIASED CLOSE-PROXIMITY SNAPPING (NO SPOILERS)
+    // =========================================================================
+
+    function polygonsOverlap(polyA, polyB, tolerancePx = 2.0) {
+      const polys = [polyA, polyB];
+      for (let p = 0; p < 2; p++) {
+        const poly = polys[p];
+        for (let i = 0; i < poly.length; i++) {
+          const j = (i + 1) % poly.length;
+          const nx = -(poly[j].y - poly[i].y);
+          const ny = poly[j].x - poly[i].x;
+          const len = Math.hypot(nx, ny);
+          if (len < 1e-6) continue;
+          const ux = nx / len;
+          const uy = ny / len;
+
+          let minA = Infinity, maxA = -Infinity;
+          for (const v of polyA) {
+            const proj = v.x * ux + v.y * uy;
+            if (proj < minA) minA = proj;
+            if (proj > maxA) maxA = proj;
+          }
+
+          let minB = Infinity, maxB = -Infinity;
+          for (const v of polyB) {
+            const proj = v.x * ux + v.y * uy;
+            if (proj < minB) minB = proj;
+            if (proj > maxB) maxB = proj;
+          }
+
+          const overlapDepth = Math.min(maxA, maxB) - Math.max(minA, minB);
+          if (overlapDepth <= tolerancePx) {
+            return false;
+          }
+        }
+      }
+      return true;
+    }
+
+    function classifyPiecePlacement(piece) {
+      const verts = getPieceWorldVertices(piece);
+      const tb = state.targetBox;
+      const tol = 2.8;
+
+      let insideCount = 0;
+      for (const v of verts) {
+        if (
+          v.x >= tb.x - tol &&
+          v.x <= tb.x + tb.wPx + tol &&
+          v.y >= tb.y - tol &&
+          v.y <= tb.y + tb.hPx + tol
+        ) {
+          insideCount++;
+        }
+      }
+
+      if (insideCount === 3) return 'inside';
+
+      const centroidInside =
+        piece.x >= tb.x - tol &&
+        piece.x <= tb.x + tb.wPx + tol &&
+        piece.y >= tb.y - tol &&
+        piece.y <= tb.y + tb.hPx + tol;
+
+      if (insideCount > 0 || centroidInside) return 'partial';
+      return 'outside';
+    }
+
+    function wouldPoseOverlap(activePiece, testX, testY, testAngle) {
+      const origX = activePiece.x;
+      const origY = activePiece.y;
+      const origAngle = activePiece.angle;
+
+      activePiece.x = testX;
+      activePiece.y = testY;
+      activePiece.angle = testAngle;
+
+      const polyActive = getPieceWorldVertices(activePiece);
+      let overlaps = false;
+      for (const other of state.pieces) {
+        if (other.id === activePiece.id) continue;
+        if (polygonsOverlap(polyActive, getPieceWorldVertices(other), 2.2)) {
+          overlaps = true;
+          break;
+        }
+      }
+
+      activePiece.x = origX;
+      activePiece.y = origY;
+      activePiece.angle = origAngle;
+      return overlaps;
+    }
+
+    /**
+     * Unbiased Close-Proximity Snapping:
+     * Snaps cleanly whenever a piece's right-angle corner is very close to any of the
+     * 4 corners of the target rectangle OR whenever ANY edge of the active piece is
+     * very close and nearly parallel to ANY edge of ANY other piece or target wall—
+     * regardless of whether the edge lengths match or lead to a valid global solution!
+     */
+    function applyUnbiasedCloseSnap(activePiece) {
+      const tb = state.targetBox;
+      const cornerDistThreshold = 15;
+      const cornerAngleThreshold = (9 * Math.PI) / 180;
+      const edgeDistThreshold = 13;
+      const edgeAngleThreshold = (8.5 * Math.PI) / 180;
+
+      const targetCorners = [
+        { name: 'TL', x: tb.x, y: tb.y, legDirs: [0, Math.PI / 2] },
+        { name: 'TR', x: tb.x + tb.wPx, y: tb.y, legDirs: [Math.PI, Math.PI / 2] },
+        { name: 'BR', x: tb.x + tb.wPx, y: tb.y + tb.hPx, legDirs: [Math.PI, -Math.PI / 2] },
+        { name: 'BL', x: tb.x, y: tb.y + tb.hPx, legDirs: [0, -Math.PI / 2] }
+      ];
+
+      const origX = activePiece.x;
+      const origY = activePiece.y;
+      const origAngle = activePiece.angle;
+
+      const canonVerts = getCanonicalVertices(activePiece);
+      const rightAnglePt = canonVerts[0];
+      const dirLegA = Math.atan2(canonVerts[1].y - canonVerts[0].y, canonVerts[1].x - canonVerts[0].x);
+
+      // 1. Check close proximity to any of the 4 target rectangle corners
+      let bestCornerSnap = null;
+      let bestCornerDist = cornerDistThreshold;
+
+      for (const tc of targetCorners) {
+        const dist = Math.hypot(tc.x - rightAnglePt.x, tc.y - rightAnglePt.y);
+        if (dist > bestCornerDist) continue;
+
+        const pairings = [
+          smallestAngleDiff(tc.legDirs[0], dirLegA),
+          smallestAngleDiff(tc.legDirs[1], dirLegA)
+        ];
+
+        for (const deltaAng of pairings) {
+          if (Math.abs(deltaAng) > cornerAngleThreshold) continue;
+          const candAngle = normalizeAngle(origAngle + deltaAng);
+          activePiece.angle = candAngle;
+          const testVerts = getCanonicalVertices(activePiece);
+          const dx = tc.x - testVerts[0].x;
+          const dy = tc.y - testVerts[0].y;
+          const candX = origX + dx;
+          const candY = origY + dy;
+
+          if (!wouldPoseOverlap(activePiece, candX, candY, candAngle)) {
+            bestCornerDist = dist;
+            bestCornerSnap = {
+              key: `corner-${activePiece.id}-${tc.name}-${Math.round(candAngle * 100)}`,
+              x: candX,
+              y: candY,
+              angle: candAngle,
+              cornerPt: { x: tc.x, y: tc.y }
+            };
+          }
+          activePiece.angle = origAngle;
+        }
+      }
+
+      if (bestCornerSnap) {
+        activePiece.x = bestCornerSnap.x;
+        activePiece.y = bestCornerSnap.y;
+        activePiece.angle = bestCornerSnap.angle;
+
+        if (state.lastSnapKey !== bestCornerSnap.key) {
+          state.lastSnapKey = bestCornerSnap.key;
+          playSnapClickSound('corner');
+          triggerSnapFlash({
+            type: 'corner',
+            x: bestCornerSnap.cornerPt.x,
+            y: bestCornerSnap.cornerPt.y
+          });
+        }
+        return;
+      }
+
+      // 2. Check close proximity to ANY target wall or ANY edge of ANY other piece
+      //    (even when lengths differ!)
+      const candidateTargetEdges = [
+        { id: 'wall-top',    p1: { x: tb.x, y: tb.y }, p2: { x: tb.x + tb.wPx, y: tb.y }, isWall: true },
+        { id: 'wall-right',  p1: { x: tb.x + tb.wPx, y: tb.y }, p2: { x: tb.x + tb.wPx, y: tb.y + tb.hPx }, isWall: true },
+        { id: 'wall-bottom', p1: { x: tb.x + tb.wPx, y: tb.y + tb.hPx }, p2: { x: tb.x, y: tb.y + tb.hPx }, isWall: true },
+        { id: 'wall-left',   p1: { x: tb.x, y: tb.y + tb.hPx }, p2: { x: tb.x, y: tb.y }, isWall: true }
+      ];
+
+      for (const other of state.pieces) {
+        if (other.id === activePiece.id) continue;
+        const otherEdges = getPieceEdges(other);
+        otherEdges.forEach((oe, idx) => {
+          candidateTargetEdges.push({
+            id: `${other.id}-e${idx}`,
+            p1: oe.p1,
+            p2: oe.p2,
+            isWall: false
+          });
+        });
+      }
+
+      const activeEdges = getPieceEdges(activePiece);
+      let bestEdgeSnap = null;
+      let bestEdgeScore = edgeDistThreshold;
+
+      activeEdges.forEach((ae, aeIdx) => {
+        const aeAng = Math.atan2(ae.p2.y - ae.p1.y, ae.p2.x - ae.p1.x);
+
+        for (const te of candidateTargetEdges) {
+          const teAng = Math.atan2(te.p2.y - te.p1.y, te.p2.x - te.p1.x);
+          const teRevAng = Math.atan2(te.p1.y - te.p2.y, te.p1.x - te.p2.x);
+
+          // Allow both parallel and anti-parallel alignment
+          const diff1 = smallestAngleDiff(teAng, aeAng);
+          const diff2 = smallestAngleDiff(teRevAng, aeAng);
+          const deltaAng = Math.abs(diff1) <= Math.abs(diff2) ? diff1 : diff2;
+          if (Math.abs(deltaAng) > edgeAngleThreshold) continue;
+
+          const candAngle = normalizeAngle(origAngle + deltaAng);
+          activePiece.angle = candAngle;
+          const rotAe = getPieceEdges(activePiece)[aeIdx];
+
+          const tDx = te.p2.x - te.p1.x;
+          const tDy = te.p2.y - te.p1.y;
+          const tLen = Math.hypot(tDx, tDy);
+          if (tLen < 1e-4) {
+            activePiece.angle = origAngle;
+            continue;
+          }
+          const ux = tDx / tLen;
+          const uy = tDy / tLen;
+          const nx = -uy;
+          const ny = ux;
+
+          // Perpendicular signed distance from active edge to target line
+          const perpDist = (rotAe.p1.x - te.p1.x) * nx + (rotAe.p1.y - te.p1.y) * ny;
+          if (Math.abs(perpDist) > bestEdgeScore) {
+            activePiece.angle = origAngle;
+            continue;
+          }
+
+          // Project active edge endpoints onto target line axis
+          const aProj1 = (rotAe.p1.x - te.p1.x) * ux + (rotAe.p1.y - te.p1.y) * uy;
+          const aProj2 = (rotAe.p2.x - te.p1.x) * ux + (rotAe.p2.y - te.p1.y) * uy;
+          const aMin = Math.min(aProj1, aProj2);
+          const aMax = Math.max(aProj1, aProj2);
+
+          // Require longitudinal overlap or close vertex contact along the target segment
+          const gapAlongLine = Math.max(0, aMin - tLen, -aMax);
+          if (gapAlongLine > 10) {
+            activePiece.angle = origAngle;
+            continue;
+          }
+
+          // Check endpoint-to-endpoint vertex snap along the line (for crisp vertex alignment)
+          const endpointCandidates = [
+            { deltaT: 0 - aMin, tag: 'v0' },
+            { deltaT: tLen - aMax, tag: 'v1' },
+            { deltaT: 0 - aMax, tag: 'v2' },
+            { deltaT: tLen - aMin, tag: 'v3' }
+          ];
+
+          let chosenShiftT = 0;
+          let snapTag = 'flush';
+          let bestVertErr = 11;
+
+          for (const ec of endpointCandidates) {
+            if (Math.abs(ec.deltaT) < bestVertErr) {
+              bestVertErr = Math.abs(ec.deltaT);
+              chosenShiftT = ec.deltaT;
+              snapTag = ec.tag;
+            }
+          }
+
+          const shiftX = -perpDist * nx + chosenShiftT * ux;
+          const shiftY = -perpDist * ny + chosenShiftT * uy;
+          const totalShift = Math.hypot(shiftX, shiftY);
+
+          if (totalShift <= bestEdgeScore) {
+            const candX = origX + shiftX;
+            const candY = origY + shiftY;
+
+            if (!wouldPoseOverlap(activePiece, candX, candY, candAngle)) {
+              bestEdgeScore = totalShift;
+              bestEdgeSnap = {
+                key: `edge-${activePiece.id}-e${aeIdx}-${te.id}-${snapTag}`,
+                x: candX,
+                y: candY,
+                angle: candAngle,
+                p1: { x: rotAe.p1.x + shiftX, y: rotAe.p1.y + shiftY },
+                p2: { x: rotAe.p2.x + shiftX, y: rotAe.p2.y + shiftY }
+              };
+            }
+          }
+
+          activePiece.angle = origAngle;
+        }
+      });
+
+      if (bestEdgeSnap) {
+        activePiece.x = bestEdgeSnap.x;
+        activePiece.y = bestEdgeSnap.y;
+        activePiece.angle = bestEdgeSnap.angle;
+
+        if (state.lastSnapKey !== bestEdgeSnap.key) {
+          state.lastSnapKey = bestEdgeSnap.key;
+          playSnapClickSound('edge');
+          triggerSnapFlash({
+            type: 'seam',
+            p1: bestEdgeSnap.p1,
+            p2: bestEdgeSnap.p2
+          });
+        }
+      } else {
+        state.lastSnapKey = '';
+      }
+    }
+
+    /**
+     * Evaluate board state without revealing edge-match hints:
+     * 1. Check which pieces lie completely inside vs partially straddling the target frame.
+     * 2. Check pairwise polygon overlaps inside/near the target frame.
+     * 3. Verify total piece area equals target rectangle area (so no gaps exist).
+     * 4. Trigger the "Prove Your Solution!" modal ONLY once the puzzle is validly solved.
+     */
+    function evaluateBoardGeometry() {
+      state.invalidPieces.clear();
+      state.placedPieces.clear();
+
+      const activeInTarget = [];
+
+      for (const p of state.pieces) {
+        const placement = classifyPiecePlacement(p);
+        if (placement === 'inside') {
+          state.placedPieces.add(p.id);
+          activeInTarget.push(p);
+        } else if (placement === 'partial') {
+          state.invalidPieces.add(p.id);
+          activeInTarget.push(p);
+        }
+      }
+
+      let hasAnyOverlap = false;
+      for (let i = 0; i < activeInTarget.length; i++) {
+        const polyI = getPieceWorldVertices(activeInTarget[i]);
+        for (let j = i + 1; j < activeInTarget.length; j++) {
+          const polyJ = getPieceWorldVertices(activeInTarget[j]);
+          if (polygonsOverlap(polyI, polyJ, 2.0)) {
+            state.invalidPieces.add(activeInTarget[i].id);
+            state.invalidPieces.add(activeInTarget[j].id);
+            hasAnyOverlap = true;
+          }
+        }
+      }
+
+      const totalPieceArea = state.pieces.reduce((sum, p) => sum + p.area, 0);
+      const targetArea = state.targetBox.wUnits * state.targetBox.hUnits;
+      const areaMatches = Math.abs(totalPieceArea - targetArea) < 1e-3;
+
+      const totalCount = state.pieces.length;
+      const isNowTiled =
+        totalCount > 0 &&
+        areaMatches &&
+        state.placedPieces.size === totalCount &&
+        state.invalidPieces.size === 0 &&
+        !hasAnyOverlap;
+
+      state.solved = isNowTiled;
+      if (!isNowTiled) {
+        state.proven = false;
+        state.proofTriggeredForCurrentTile = false;
+      }
+
+      // Open the Proof modal ONLY once the puzzle is genuinely solved and pointer is released
+      if (isNowTiled && !state.proofTriggeredForCurrentTile && state.dragMode === null) {
+        state.proofTriggeredForCurrentTile = true;
+        setTimeout(() => {
+          if (state.solved) {
+            openProofModal();
+          }
+        }, 260);
+      }
+    }
+
+    // =========================================================================
+    // RENDERING ENGINE (HIGH-DPI HTML5 CANVAS)
+    // =========================================================================
+
+    function render() {
+      const rect = container.getBoundingClientRect();
+      const W = Math.max(320, rect.width || container.clientWidth || window.innerWidth || 960);
+      const H = Math.max(450, rect.height || container.clientHeight || (window.innerHeight - 64) || 600);
+
+      ctx.clearRect(0, 0, W, H);
+
+      drawWorkspaceLabels(W, H);
+      drawTargetBlueprint();
+
+      const sortedPieces = [...state.pieces].sort((a, b) => a.zIndex - b.zIndex);
+      for (const piece of sortedPieces) {
+        drawTrianglePiece(piece);
+      }
+
+      drawSnapFlashes();
+
+      const selected = getSelectedPiece();
+      if (selected) {
+        drawSelectionGizmo(selected);
+      }
+    }
+
+    function drawWorkspaceLabels(W, H) {
+      const isMobile = W < 680;
+      ctx.save();
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '700 11px Inter, sans-serif';
+      ctx.textAlign = 'left';
+
+      if (isMobile) {
+        ctx.fillText('STAGING WORKSPACE', 16, state.targetBox.y + state.targetBox.hPx + 34);
+      } else {
+        ctx.fillText('STAGING WORKSPACE (DRAG, ROTATE & FLIP PIECES)', 20, 26);
+      }
+      ctx.restore();
+    }
+
+    function drawTargetBlueprint() {
+      const tb = state.targetBox;
+      ctx.save();
+
+      ctx.shadowColor = 'rgba(15, 23, 42, 0.08)';
+      ctx.shadowBlur = 18;
+      ctx.shadowOffsetY = 6;
+      ctx.fillStyle = state.proven ? '#ecfdf5' : (state.solved ? '#eef2ff' : '#ffffff');
+      ctx.fillRect(tb.x, tb.y, tb.wPx, tb.hPx);
+      ctx.restore();
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(tb.x, tb.y, tb.wPx, tb.hPx);
+      ctx.clip();
+
+      const stepPx = (state.mode === 'small' ? 4 : 20) * state.scale;
+      ctx.strokeStyle = state.proven ? 'rgba(16, 185, 129, 0.14)' : 'rgba(99, 102, 241, 0.08)';
+      ctx.lineWidth = 1;
+      for (let gx = tb.x + stepPx; gx < tb.x + tb.wPx; gx += stepPx) {
+        ctx.beginPath();
+        ctx.moveTo(gx, tb.y);
+        ctx.lineTo(gx, tb.y + tb.hPx);
+        ctx.stroke();
+      }
+      for (let gy = tb.y + stepPx; gy < tb.y + tb.hPx; gy += stepPx) {
+        ctx.beginPath();
+        ctx.moveTo(tb.x, gy);
+        ctx.lineTo(tb.x + tb.wPx, gy);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Target Frame Border
+      ctx.save();
+      ctx.strokeStyle = state.proven ? '#10b981' : '#4f46e5';
+      ctx.lineWidth = state.solved ? 3 : 2.2;
+      if (!state.solved) {
+        ctx.setLineDash([8, 5]);
+      }
+      ctx.strokeRect(tb.x, tb.y, tb.wPx, tb.hPx);
+      ctx.restore();
+
+      // Subtle corner alignment markers when dragging a piece
+      if (state.dragMode === 'move') {
+        const corners = [
+          { x: tb.x, y: tb.y },
+          { x: tb.x + tb.wPx, y: tb.y },
+          { x: tb.x + tb.wPx, y: tb.y + tb.hPx },
+          { x: tb.x, y: tb.y + tb.hPx }
+        ];
+        ctx.save();
+        ctx.fillStyle = 'rgba(79, 70, 229, 0.22)';
+        for (const c of corners) {
+          ctx.beginPath();
+          ctx.arc(c.x, c.y, 5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // Target Frame Header & Dimension Callouts
+      ctx.save();
+      ctx.fillStyle = state.proven ? '#059669' : '#4338ca';
+      ctx.font = '700 11px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      const headerLabel = state.proven
+        ? '✓ Q.E.D. — TARGET RECTANGLE PROVEN'
+        : (state.solved ? 'TILED! COMPLETE PROOF TO FINISH' : 'TARGET RECTANGLE');
+      ctx.fillText(headerLabel, tb.x + tb.wPx / 2, tb.y - 20);
+
+      ctx.font = '700 12px "JetBrains Mono", monospace';
+      ctx.fillStyle = '#334155';
+      ctx.fillText(`${tb.wUnits}`, tb.x + tb.wPx / 2, tb.y - 6);
+
+      ctx.save();
+      ctx.translate(tb.x - 12, tb.y + tb.hPx / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.fillText(`${tb.hUnits}`, 0, 0);
+      ctx.restore();
+
+      ctx.restore();
+    }
+
+    function drawTrianglePiece(piece) {
+      const v = getCanonicalVertices(piece);
+      const s = state.scale;
+      const isSelected = piece.id === state.selectedId;
+      const isInvalid = state.invalidPieces.has(piece.id);
+
+      ctx.save();
+
+      if (isSelected) {
+        ctx.shadowColor = 'rgba(79, 70, 229, 0.28)';
+        ctx.shadowBlur = 16;
+        ctx.shadowOffsetY = 6;
+      } else if (!state.placedPieces.has(piece.id)) {
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.12)';
+        ctx.shadowBlur = 8;
+        ctx.shadowOffsetY = 3;
+      }
+
+      ctx.beginPath();
+      ctx.moveTo(v[0].x, v[0].y);
+      ctx.lineTo(v[1].x, v[1].y);
+      ctx.lineTo(v[2].x, v[2].y);
+      ctx.closePath();
+
+      ctx.fillStyle = piece.color.fill;
+      ctx.fill();
+
+      ctx.shadowColor = 'transparent';
+      ctx.shadowBlur = 0;
+      ctx.shadowOffsetY = 0;
+
+      // Right-angle corner square symbol at v[0]
+      const u1x = (v[1].x - v[0].x) / (piece.a * s);
+      const u1y = (v[1].y - v[0].y) / (piece.a * s);
+      const u2x = (v[2].x - v[0].x) / (piece.b * s);
+      const u2y = (v[2].y - v[0].y) / (piece.b * s);
+
+      const markerSize = Math.min(11, Math.max(5.5, Math.min(piece.a, piece.b) * s * 0.22));
+      const m1 = { x: v[0].x + u1x * markerSize, y: v[0].y + u1y * markerSize };
+      const m2 = {
+        x: v[0].x + u1x * markerSize + u2x * markerSize,
+        y: v[0].y + u1y * markerSize + u2y * markerSize
+      };
+      const m3 = { x: v[0].x + u2x * markerSize, y: v[0].y + u2y * markerSize };
+
+      ctx.beginPath();
+      ctx.moveTo(m1.x, m1.y);
+      ctx.lineTo(m2.x, m2.y);
+      ctx.lineTo(m3.x, m3.y);
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+
+      // Main Triangle Border
+      ctx.beginPath();
+      ctx.moveTo(v[0].x, v[0].y);
+      ctx.lineTo(v[1].x, v[1].y);
+      ctx.lineTo(v[2].x, v[2].y);
+      ctx.closePath();
+
+      if (isInvalid) {
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 2.6;
+      } else if (isSelected) {
+        ctx.strokeStyle = '#4f46e5';
+        ctx.lineWidth = 2.4;
+      } else {
+        ctx.strokeStyle = piece.color.stroke;
+        ctx.lineWidth = 1.8;
+      }
+      ctx.stroke();
+
+      // Draw ONLY the 2 specified edge length labels per piece (3rd edge stays unlabelled!)
+      if (state.showLengths) {
+        const edges = [
+          { p1: v[0], p2: v[1], label: String(piece.a), show: piece.showA },
+          { p1: v[1], p2: v[2], label: String(piece.c), show: piece.showC },
+          { p1: v[2], p2: v[0], label: String(piece.b), show: piece.showB }
+        ];
+
+        for (const e of edges) {
+          if (!e.show) continue;
+
+          const edgeLenPx = Math.hypot(e.p2.x - e.p1.x, e.p2.y - e.p1.y);
+          if (edgeLenPx < 20) continue;
+
+          const midX = (e.p1.x + e.p2.x) / 2;
+          const midY = (e.p1.y + e.p2.y) / 2;
+
+          const toCenterX = piece.x - midX;
+          const toCenterY = piece.y - midY;
+          const distToCenter = Math.hypot(toCenterX, toCenterY) || 1;
+          const inset = Math.min(11, distToCenter * 0.34);
+
+          const lx = midX + (toCenterX / distToCenter) * inset;
+          const ly = midY + (toCenterY / distToCenter) * inset;
+
+          let textAngle = Math.atan2(e.p2.y - e.p1.y, e.p2.x - e.p1.x);
+          if (textAngle > Math.PI / 2 || textAngle < -Math.PI / 2) {
+            textAngle += Math.PI;
+          }
+
+          ctx.save();
+          ctx.translate(lx, ly);
+          ctx.rotate(textAngle);
+          const fontSize = Math.max(9.5, Math.min(12.5, edgeLenPx * 0.13));
+          ctx.font = `700 ${fontSize}px "JetBrains Mono", monospace`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.78)';
+          ctx.strokeText(e.label, 0, 0);
+          ctx.fillStyle = '#0f172a';
+          ctx.fillText(e.label, 0, 0);
+          ctx.restore();
+        }
+      }
+
+      ctx.restore();
+    }
+
+    function drawSnapFlashes() {
+      if (state.snapFlashes.length === 0) return;
+      const now = performance.now();
+      ctx.save();
+      for (const f of state.snapFlashes) {
+        const remaining = Math.max(0, (f.expiresAt - now) / 340);
+        if (f.type === 'corner') {
+          ctx.beginPath();
+          ctx.arc(f.x, f.y, 14 * (1.25 - remaining * 0.5), 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(79, 70, 229, ${remaining * 0.75})`;
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+        } else if (f.type === 'seam') {
+          ctx.beginPath();
+          ctx.moveTo(f.p1.x, f.p1.y);
+          ctx.lineTo(f.p2.x, f.p2.y);
+          ctx.strokeStyle = `rgba(79, 70, 229, ${remaining * 0.65})`;
+          ctx.lineWidth = 4 * remaining + 1.5;
+          ctx.lineCap = 'round';
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+
+    function getRotationHandlePosition(piece) {
+      const handleDist = 48;
+      const hx = piece.x + Math.cos(piece.angle - Math.PI / 2) * handleDist;
+      const hy = piece.y + Math.sin(piece.angle - Math.PI / 2) * handleDist;
+      return { x: hx, y: hy };
+    }
+
+    function drawSelectionGizmo(piece) {
+      const handle = getRotationHandlePosition(piece);
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(piece.x, piece.y);
+      ctx.lineTo(handle.x, handle.y);
+      ctx.strokeStyle = '#4f46e5';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 3]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.beginPath();
+      ctx.arc(piece.x, piece.y, 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = '#4f46e5';
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(handle.x, handle.y, 12, 0, Math.PI * 2);
+      ctx.fillStyle = state.dragMode === 'rotate' ? '#4338ca' : '#4f46e5';
+      ctx.shadowColor = 'rgba(79, 70, 229, 0.35)';
+      ctx.shadowBlur = 8;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(handle.x, handle.y, 5.5, -0.4, Math.PI * 1.35);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    // =========================================================================
+    // POINTER / MOUSE / TOUCH INTERACTION HANDLERS
+    // =========================================================================
+
+    function getPointerPos(evt) {
+      const rect = canvas.getBoundingClientRect();
+      const clientX = evt.touches ? evt.touches[0].clientX : evt.clientX;
+      const clientY = evt.touches ? evt.touches[0].clientY : evt.clientY;
+      return {
+        x: clientX - rect.left,
+        y: clientY - rect.top
+      };
+    }
+
+    function pointInTriangle(pt, v0, v1, v2) {
+      const d1 = (pt.x - v1.x) * (v0.y - v1.y) - (v0.x - v1.x) * (pt.y - v1.y);
+      const d2 = (pt.x - v2.x) * (v1.y - v2.y) - (v1.x - v2.x) * (pt.y - v2.y);
+      const d3 = (pt.x - v0.x) * (v2.y - v0.y) - (v2.x - v0.x) * (pt.y - v0.y);
+      const hasNeg = (d1 < 0) || (d2 < 0) || (d3 < 0);
+      const hasPos = (d1 > 0) || (d2 > 0) || (d3 > 0);
+      return !(hasNeg && hasPos);
+    }
+
+    function onPointerDown(evt) {
+      const pos = getPointerPos(evt);
+
+      const selected = getSelectedPiece();
+      if (selected) {
+        const handle = getRotationHandlePosition(selected);
+        if (Math.hypot(pos.x - handle.x, pos.y - handle.y) <= 18) {
+          state.dragMode = 'rotate';
+          state.rotateStartAngle = Math.atan2(pos.y - selected.y, pos.x - selected.x);
+          state.pieceStartAngle = selected.angle;
+          bringToFront(selected);
+          render();
+          return;
+        }
+      }
+
+      const sorted = [...state.pieces].sort((a, b) => b.zIndex - a.zIndex);
+      for (const piece of sorted) {
+        const verts = getPieceWorldVertices(piece);
+        if (pointInTriangle(pos, verts[0], verts[1], verts[2])) {
+          state.selectedId = piece.id;
+          state.dragMode = 'move';
+          state.dragOffset = { x: pos.x - piece.x, y: pos.y - piece.y };
+          bringToFront(piece);
+          updateInspectorUI();
+          render();
+          return;
+        }
+      }
+
+      state.selectedId = null;
+      state.dragMode = null;
+      updateInspectorUI();
+      render();
+    }
+
+    function onPointerMove(evt) {
+      const pos = getPointerPos(evt);
+
+      if (!state.dragMode) {
+        const selected = getSelectedPiece();
+        if (selected) {
+          const handle = getRotationHandlePosition(selected);
+          if (Math.hypot(pos.x - handle.x, pos.y - handle.y) <= 18) {
+            canvas.style.cursor = 'grab';
+            return;
+          }
+        }
+        const hovered = state.pieces.some(p => {
+          const v = getPieceWorldVertices(p);
+          return pointInTriangle(pos, v[0], v[1], v[2]);
+        });
+        canvas.style.cursor = hovered ? 'move' : 'default';
+        return;
+      }
+
+      evt.preventDefault();
+      const piece = getSelectedPiece();
+      if (!piece) return;
+
+      if (state.dragMode === 'move') {
+        canvas.style.cursor = 'grabbing';
+        const rect = container.getBoundingClientRect();
+        piece.x = Math.min(rect.width - 20, Math.max(20, pos.x - state.dragOffset.x));
+        piece.y = Math.min(rect.height - 20, Math.max(20, pos.y - state.dragOffset.y));
+
+        applyUnbiasedCloseSnap(piece);
+        evaluateBoardGeometry();
+        updateInspectorUI();
+        render();
+      } else if (state.dragMode === 'rotate') {
+        canvas.style.cursor = 'grabbing';
+        const currentPointerAngle = Math.atan2(pos.y - piece.y, pos.x - piece.x);
+        let rawAngle = normalizeAngle(state.pieceStartAngle + (currentPointerAngle - state.rotateStartAngle));
+
+        const snapRad = (3.5 * Math.PI) / 180;
+        const cardinals = [0, Math.PI / 2, Math.PI, (3 * Math.PI) / 2, Math.PI * 2];
+        for (const c of cardinals) {
+          if (Math.abs(rawAngle - c) < snapRad) {
+            rawAngle = normalizeAngle(c);
+            break;
+          }
+        }
+
+        piece.angle = rawAngle;
+        applyUnbiasedCloseSnap(piece);
+        evaluateBoardGeometry();
+        updateInspectorUI();
+        render();
+      }
+    }
+
+    function onPointerUp() {
+      if (state.dragMode) {
+        state.dragMode = null;
+        canvas.style.cursor = 'default';
+        evaluateBoardGeometry();
+        updateInspectorUI();
+        render();
+      }
+    }
+
+    function onDoubleClick(evt) {
+      const pos = getPointerPos(evt);
+      const sorted = [...state.pieces].sort((a, b) => b.zIndex - a.zIndex);
+      for (const piece of sorted) {
+        const verts = getPieceWorldVertices(piece);
+        if (pointInTriangle(pos, verts[0], verts[1], verts[2])) {
+          state.selectedId = piece.id;
+          flipSelectedPiece();
+          return;
+        }
+      }
+    }
+
+    // =========================================================================
+    // UI INSPECTOR, PYTHAGOREAN PROOF & LOCKED CERTIFICATE OF ACHIEVEMENT
+    // =========================================================================
+
+    function updateInspectorUI() {
+      const total = state.pieces.length;
+      const placed = state.placedPieces.size;
+      const invalidCount = state.invalidPieces.size;
+
+      const statusDot = document.getElementById('status-dot');
+      const statusTitle = document.getElementById('status-title');
+      const statusSub = document.getElementById('status-subtitle');
+
+      if (state.proven && state.solved) {
+        statusDot.className = 'w-3 h-3 rounded-full bg-emerald-500 shrink-0';
+        statusTitle.textContent = `Q.E.D. — Proven! (${placed} / ${total} Pieces)`;
+        statusSub.innerHTML = '<button onclick="openProofModal()" class="text-emerald-700 font-bold underline hover:text-emerald-900">View Certificate of Achievement →</button>';
+      } else if (state.solved) {
+        statusDot.className = 'w-3 h-3 rounded-full bg-indigo-500 shrink-0 animate-pulse';
+        statusTitle.textContent = `Tiled! (${placed} / ${total} Pieces)`;
+        statusSub.innerHTML = '<button onclick="openProofModal()" class="text-indigo-600 font-bold underline hover:text-indigo-800">Open Proof Challenge to finish →</button>';
+      } else if (invalidCount > 0) {
+        statusDot.className = 'w-3 h-3 rounded-full bg-rose-500 shrink-0 animate-ping';
+        statusTitle.textContent = `Check Placement (${placed} / ${total} Inside)`;
+        statusSub.textContent = 'Overlap or boundary protrusion detected';
+      } else {
+        statusDot.className = 'w-3 h-3 rounded-full bg-indigo-500 shrink-0';
+        statusTitle.textContent = `${placed} / ${total} Pieces Inside Target`;
+        statusSub.textContent = placed === 0
+          ? 'Drag triangles into the target rectangle'
+          : 'Check adjoining edges using a² + b² = c²';
+      }
+
+      const selected = getSelectedPiece();
+      const flipBtn = document.getElementById('btn-flip-selected');
+      const pythCard = document.getElementById('pythagoras-card');
+
+      if (selected) {
+        flipBtn.disabled = false;
+        pythCard.classList.remove('hidden');
+
+        const deg = Math.round((selected.angle * 180) / Math.PI) % 360;
+        document.getElementById('piece-angle-readout').textContent = `${deg}°`;
+      } else {
+        flipBtn.disabled = true;
+        pythCard.classList.add('hidden');
+      }
+    }
+
+    function openProofModal() {
+      // Strictly guard: never open unless the puzzle is genuinely solved on the canvas
+      if (!state.solved) return;
+
+      const modal = document.getElementById('proof-modal');
+      modal.style.display = 'flex';
+      modal.classList.remove('hidden');
+
+      if (state.proven) {
+        completeAllProofs();
+        return;
+      }
+
+      state.proofStepIndex = 0;
+      state.verifiedProofs = {};
+
+      document.getElementById('qed-badge').classList.add('hidden');
+      document.getElementById('proof-modal-title').textContent = 'Prove Your Solution!';
+      document.getElementById('proof-modal-subtitle').innerHTML =
+        'Step through each triangle and confirm its Pythagorean equation <span class="font-mono-num font-semibold text-slate-700">a² + b² = c²</span>.';
+      document.getElementById('proof-header-icon').className =
+        'w-11 h-11 rounded-2xl bg-indigo-100 text-indigo-600 flex items-center justify-center shrink-0';
+
+      document.getElementById('proof-active-stage').classList.remove('hidden');
+      document.getElementById('proof-completed-stage').classList.add('hidden');
+
+      document.getElementById('btn-proof-confirm').classList.remove('hidden');
+      document.getElementById('btn-proof-scramble').classList.add('hidden');
+      document.getElementById('btn-proof-next').classList.add('hidden');
+
+      document.getElementById('calc-x').value = '';
+      document.getElementById('calc-sq').textContent = '—';
+      document.getElementById('calc-sqrt').textContent = '—';
+
+      renderProofStep();
+    }
+
+    function closeProofModal() {
+      const modal = document.getElementById('proof-modal');
+      if (!modal) return;
+      modal.classList.add('hidden');
+      modal.style.display = 'none';
+    }
+
+    function renderProofPills() {
+      const pillsEl = document.getElementById('proof-pills-bar');
+      const total = state.pieces.length;
+      const verifiedCount = Object.keys(state.verifiedProofs).length;
+
+      pillsEl.innerHTML = state.pieces.map((p, idx) => {
+        const isDone = Boolean(state.verifiedProofs[p.id]);
+        const isCurrent = idx === state.proofStepIndex && verifiedCount < total;
+        let cls = 'px-2 py-0.5 rounded-lg text-[11px] font-mono-num font-bold border transition ';
+        if (isDone) {
+          cls += 'bg-emerald-100 text-emerald-800 border-emerald-300';
+        } else if (isCurrent) {
+          cls += 'bg-indigo-600 text-white border-indigo-600 shadow-xs';
+        } else {
+          cls += 'bg-slate-100 text-slate-400 border-slate-200';
+        }
+        return `<span class="${cls}">${isDone ? '✓ ' : ''}${p.id}</span>`;
+      }).join('');
+
+      document.getElementById('proof-progress-text').textContent =
+        `${verifiedCount} of ${total} triangles confirmed`;
+    }
+
+    function renderProofStep() {
+      const total = state.pieces.length;
+      const piece = state.pieces[state.proofStepIndex];
+      if (!piece) return;
+
+      renderProofPills();
+
+      document.getElementById('proof-tri-label').textContent =
+        `Triangle ${state.proofStepIndex + 1} of ${total} (${piece.color.name})`;
+
+      const inA = document.getElementById('proof-in-a');
+      const inB = document.getElementById('proof-in-b');
+      const inC = document.getElementById('proof-in-c');
+      inA.value = '';
+      inB.value = '';
+      inC.value = '';
+      inA.className = 'w-16 sm:w-20 px-2 py-1.5 rounded-xl border-2 border-slate-300 bg-white font-mono-num text-base font-bold text-center text-slate-900 focus:outline-none focus:border-indigo-600';
+      inB.className = 'w-16 sm:w-20 px-2 py-1.5 rounded-xl border-2 border-slate-300 bg-white font-mono-num text-base font-bold text-center text-slate-900 focus:outline-none focus:border-indigo-600';
+      inC.className = 'w-16 sm:w-20 px-2 py-1.5 rounded-xl border-2 border-slate-300 bg-white font-mono-num text-base font-bold text-center text-slate-900 focus:outline-none focus:border-indigo-600';
+
+      const fb = document.getElementById('proof-feedback');
+      fb.classList.add('hidden');
+      fb.textContent = '';
+
+      drawProofTriangleDiagram(piece);
+      setTimeout(() => inA.focus(), 40);
+    }
+
+    function drawProofTriangleDiagram(piece) {
+      const pCanvas = document.getElementById('proof-triangle-canvas');
+      if (!pCanvas) return;
+      const rect = pCanvas.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      const W = Math.max(260, rect.width || 380);
+      const H = Math.max(150, rect.height || 176);
+
+      pCanvas.width = Math.floor(W * dpr);
+      pCanvas.height = Math.floor(H * dpr);
+      const pCtx = pCanvas.getContext('2d');
+      pCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      pCtx.clearRect(0, 0, W, H);
+
+      const baseLen = Math.max(piece.a, piece.b);
+      const heightLen = Math.min(piece.a, piece.b);
+      const baseIsA = piece.a >= piece.b;
+
+      const showBase = baseIsA ? piece.showA : piece.showB;
+      const showHeight = baseIsA ? piece.showB : piece.showA;
+      const showHyp = piece.showC;
+
+      const padX = 56;
+      const padY = 30;
+      const availW = W - padX * 2;
+      const availH = H - padY * 2;
+
+      const rawAspect = heightLen / baseLen;
+      const visualAspect = Math.max(0.24, rawAspect);
+
+      let drawW = availW;
+      let drawH = drawW * visualAspect;
+      if (drawH > availH) {
+        drawH = availH;
+        drawW = drawH / visualAspect;
+      }
+
+      const x0 = (W - drawW) / 2;
+      const y0 = (H + drawH) / 2;
+      const v0 = { x: x0, y: y0 };
+      const v1 = { x: x0 + drawW, y: y0 };
+      const v2 = { x: x0, y: y0 - drawH };
+
+      pCtx.save();
+      pCtx.beginPath();
+      pCtx.moveTo(v0.x, v0.y);
+      pCtx.lineTo(v1.x, v1.y);
+      pCtx.lineTo(v2.x, v2.y);
+      pCtx.closePath();
+      pCtx.fillStyle = piece.color.fill;
+      pCtx.fill();
+      pCtx.lineWidth = 2.2;
+      pCtx.strokeStyle = '#1e293b';
+      pCtx.stroke();
+
+      const m = 11;
+      pCtx.beginPath();
+      pCtx.moveTo(v0.x + m, v0.y);
+      pCtx.lineTo(v0.x + m, v0.y - m);
+      pCtx.lineTo(v0.x, v0.y - m);
+      pCtx.lineWidth = 1.6;
+      pCtx.strokeStyle = '#1e293b';
+      pCtx.stroke();
+
+      function drawEdgeBadge(text, isMissing, bx, by) {
+        pCtx.save();
+        pCtx.font = '700 13px "JetBrains Mono", monospace';
+        const metrics = pCtx.measureText(text);
+        const bw = Math.max(28, metrics.width + 14);
+        const bh = 22;
+
+        pCtx.fillStyle = isMissing ? '#eef2ff' : '#ffffff';
+        pCtx.strokeStyle = isMissing ? '#4f46e5' : '#cbd5e1';
+        pCtx.lineWidth = isMissing ? 1.8 : 1.2;
+
+        pCtx.beginPath();
+        pCtx.roundRect(bx - bw / 2, by - bh / 2, bw, bh, 7);
+        pCtx.fill();
+        pCtx.stroke();
+
+        pCtx.fillStyle = isMissing ? '#4338ca' : '#0f172a';
+        pCtx.textAlign = 'center';
+        pCtx.textBaseline = 'middle';
+        pCtx.fillText(text, bx, by + 0.5);
+        pCtx.restore();
+      }
+
+      drawEdgeBadge(
+        showBase ? String(baseLen) : '?',
+        !showBase,
+        (v0.x + v1.x) / 2,
+        v0.y + 15
+      );
+
+      drawEdgeBadge(
+        showHeight ? String(heightLen) : '?',
+        !showHeight,
+        v0.x - 26,
+        (v0.y + v2.y) / 2
+      );
+
+      const midHypX = (v1.x + v2.x) / 2;
+      const midHypY = (v1.y + v2.y) / 2;
+      const hx = v2.x - v1.x;
+      const hy = v2.y - v1.y;
+      const hLen = Math.hypot(hx, hy) || 1;
+      const nx = -hy / hLen;
+      const ny = hx / hLen;
+      drawEdgeBadge(
+        showHyp ? String(piece.c) : '?',
+        !showHyp,
+        midHypX + nx * 22,
+        midHypY + ny * 18
+      );
+
+      pCtx.restore();
+    }
+
+    function updateScratchpad() {
+      const val = parseFloat(document.getElementById('calc-x').value);
+      const sqEl = document.getElementById('calc-sq');
+      const sqrtEl = document.getElementById('calc-sqrt');
+      if (isNaN(val)) {
+        sqEl.textContent = '—';
+        sqrtEl.textContent = '—';
+        return;
+      }
+      sqEl.textContent = (val * val).toLocaleString('en-NZ');
+      if (val >= 0) {
+        const root = Math.sqrt(val);
+        sqrtEl.textContent = Number.isInteger(root) ? root.toLocaleString('en-NZ') : root.toFixed(2);
+      } else {
+        sqrtEl.textContent = '—';
+      }
+    }
+
+    function confirmCurrentTriangleProof() {
+      const piece = state.pieces[state.proofStepIndex];
+      if (!piece) return;
+
+      const inA = document.getElementById('proof-in-a');
+      const inB = document.getElementById('proof-in-b');
+      const inC = document.getElementById('proof-in-c');
+      const fb = document.getElementById('proof-feedback');
+
+      const rawA = inA.value.trim();
+      const rawB = inB.value.trim();
+      const rawC = inC.value.trim();
+
+      const a = Number(rawA);
+      const b = Number(rawB);
+      const c = Number(rawC);
+
+      const showFeedback = (isError, htmlMsg) => {
+        fb.classList.remove('hidden');
+        fb.className = isError
+          ? 'mt-3 text-xs font-semibold rounded-xl px-3 py-2 text-left bg-rose-50 text-rose-800 border border-rose-200'
+          : 'mt-3 text-xs font-semibold rounded-xl px-3 py-2 text-left bg-emerald-50 text-emerald-800 border border-emerald-200';
+        fb.innerHTML = htmlMsg;
+      };
+
+      if (rawA === '' || rawB === '' || rawC === '' || isNaN(a) || isNaN(b) || isNaN(c) || a <= 0 || b <= 0 || c <= 0) {
+        showFeedback(true, 'Please enter positive numbers in all three boxes for <span class="font-mono-num">a² + b² = c²</span>.');
+        return;
+      }
+
+      const lhs = a * a + b * b;
+      const rhs = c * c;
+      const equationIsTrue = Math.abs(lhs - rhs) < 1e-4;
+
+      const legsMatch =
+        (Math.abs(a - piece.a) < 1e-4 && Math.abs(b - piece.b) < 1e-4) ||
+        (Math.abs(a - piece.b) < 1e-4 && Math.abs(b - piece.a) < 1e-4);
+      const hypMatches = Math.abs(c - piece.c) < 1e-4;
+
+      if (!equationIsTrue) {
+        showFeedback(
+          true,
+          `Not quite — <span class="font-mono-num">${a}² + ${b}² = ${lhs.toLocaleString('en-NZ')}</span>, whereas <span class="font-mono-num">${c}² = ${rhs.toLocaleString('en-NZ')}</span>. Check your Pythagorean calculation!`
+        );
+        return;
+      }
+
+      if (!legsMatch || !hypMatches) {
+        showFeedback(
+          true,
+          `<span class="font-mono-num">${a}² + ${b}² = ${c}²</span> is a true Pythagorean triple, but it does not match the two given side lengths of this triangle. Check the diagram above!`
+        );
+        return;
+      }
+
+      state.verifiedProofs[piece.id] = { a, b, c };
+      playSnapClickSound('edge');
+
+      inA.className = 'w-16 sm:w-20 px-2 py-1.5 rounded-xl border-2 border-emerald-500 bg-white font-mono-num text-base font-bold text-center text-emerald-700';
+      inB.className = 'w-16 sm:w-20 px-2 py-1.5 rounded-xl border-2 border-emerald-500 bg-white font-mono-num text-base font-bold text-center text-emerald-700';
+      inC.className = 'w-16 sm:w-20 px-2 py-1.5 rounded-xl border-2 border-emerald-500 bg-white font-mono-num text-base font-bold text-center text-emerald-700';
+
+      showFeedback(
+        false,
+        `✓ Verified! <span class="font-mono-num">${a}² + ${b}² = ${lhs.toLocaleString('en-NZ')} = ${c}²</span>.`
+      );
+
+      renderProofPills();
+
+      setTimeout(() => {
+        if (state.proofStepIndex + 1 < state.pieces.length) {
+          state.proofStepIndex++;
+          renderProofStep();
+        } else {
+          completeAllProofs();
+        }
+      }, 480);
+    }
+
+    function completeAllProofs() {
+      state.proven = true;
+      playSnapClickSound('corner');
+
+      document.getElementById('qed-badge').classList.remove('hidden');
+      document.getElementById('proof-modal-title').textContent = 'Solution Proven!';
+      document.getElementById('proof-modal-subtitle').textContent =
+        'Every right-angled triangle and unlabelled seam has been verified via Pythagoras’ Theorem.';
+      document.getElementById('proof-header-icon').className =
+        'w-11 h-11 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0';
+
+      document.getElementById('proof-active-stage').classList.add('hidden');
+      document.getElementById('proof-completed-stage').classList.remove('hidden');
+
+      document.getElementById('proof-summary-count').textContent = String(state.pieces.length);
+      const summaryEl = document.getElementById('proof-summary-list');
+      summaryEl.innerHTML = state.pieces.map((p, idx) => {
+        const eq = state.verifiedProofs[p.id] || { a: p.a, b: p.b, c: p.c };
+        return `
+          <div class="flex items-center justify-between bg-white border border-emerald-200 rounded-xl px-3 py-2 text-xs">
+            <span class="font-bold text-slate-700">Triangle ${idx + 1} (${p.color.name})</span>
+            <span class="font-mono-num font-bold text-emerald-700">${eq.a}² + ${eq.b}² = ${eq.c}²</span>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('btn-proof-confirm').classList.add('hidden');
+      document.getElementById('btn-proof-scramble').classList.remove('hidden');
+
+      const nextBtn = document.getElementById('btn-proof-next');
+      nextBtn.classList.remove('hidden');
+      if (state.mode === 'small') {
+        nextBtn.textContent = 'Try Large Puzzle (12)';
+        nextBtn.onclick = () => { closeProofModal(); setMode('large'); };
+      } else {
+        nextBtn.textContent = 'Play Small Puzzle (4)';
+        nextBtn.onclick = () => { closeProofModal(); setMode('small'); };
+      }
+
+      if (state.lockedRecipientName) {
+        if (!state.certificateRecords[state.mode]) {
+          const newRecord = {
+            name: state.lockedRecipientName,
+            date: formatNZDate(new Date()),
+            ref: generateVerificationRef(state.mode, state.lockedRecipientName),
+            mode: state.mode
+          };
+          state.certificateRecords[state.mode] = newRecord;
+          saveCertificatePersistence(state.mode, newRecord);
+        }
+        renderLockedCertificateUI();
+      } else {
+        const entryBox = document.getElementById('cert-name-entry-box');
+        if (entryBox) entryBox.classList.remove('hidden');
+        document.getElementById('cert-locked-preview-box').classList.add('hidden');
+        const nameInput = document.getElementById('cert-student-name-input');
+        if (nameInput) {
+          nameInput.value = '';
+          nameInput.disabled = false;
+          nameInput.readOnly = false;
+          setTimeout(() => nameInput.focus(), 60);
+        }
+        const errEl = document.getElementById('cert-name-error');
+        if (errEl) errEl.classList.add('hidden');
+      }
+
+      renderProofPills();
+      updateInspectorUI();
+      render();
+    }
+
+    function lockCertificateName() {
+      if (state.lockedRecipientName) {
+        renderLockedCertificateUI();
+        return;
+      }
+
+      const nameInput = document.getElementById('cert-student-name-input');
+      const errEl = document.getElementById('cert-name-error');
+      const cleaned = (nameInput.value || '').replace(/\s+/g, ' ').trim();
+
+      if (cleaned.length < 2) {
+        errEl.textContent = 'Please type your full name (at least 2 characters) before issuing your certificate.';
+        errEl.classList.remove('hidden');
+        nameInput.focus();
+        return;
+      }
+
+      state.lockedRecipientName = cleaned;
+      const record = {
+        name: cleaned,
+        date: formatNZDate(new Date()),
+        ref: generateVerificationRef(state.mode, cleaned),
+        mode: state.mode
+      };
+      state.certificateRecords[state.mode] = record;
+      saveCertificatePersistence(state.mode, record);
+
+      nameInput.value = cleaned;
+      nameInput.disabled = true;
+      nameInput.readOnly = true;
+
+      playSnapClickSound('corner');
+      renderLockedCertificateUI();
+    }
+
+    function renderLockedCertificateUI() {
+      const entryBox = document.getElementById('cert-name-entry-box');
+      const previewBox = document.getElementById('cert-locked-preview-box');
+      if (entryBox) entryBox.remove();
+      previewBox.classList.remove('hidden');
+
+      const lockedName = state.lockedRecipientName;
+      const record = state.certificateRecords[state.mode] || {
+        name: lockedName,
+        date: formatNZDate(new Date()),
+        ref: generateVerificationRef(state.mode, lockedName),
+        mode: state.mode
+      };
+
+      const modeDescription = state.mode === 'small'
+        ? 'Small Challenge (4 Right-Angled Triangles, 16 × 24 Rectangle)'
+        : 'Large Master Challenge (12 Right-Angled Triangles, 215 × 264 Rectangle)';
+
+      document.getElementById('cert-preview-name').textContent = lockedName;
+      document.getElementById('cert-preview-body').innerHTML =
+        `has successfully solved the <strong>${modeDescription}</strong> of the Pythagoras Jigsaw Puzzle and rigorously proved every right-angled triangle using <span class="font-mono-num font-bold">a² + b² = c²</span>.`;
+      document.getElementById('cert-preview-date').textContent = `Date: ${record.date}`;
+      document.getElementById('cert-preview-code').textContent = `Ref: ${record.ref}`;
+
+      document.getElementById('print-cert-recipient').textContent = lockedName;
+      document.getElementById('print-cert-description').innerHTML =
+        `has successfully solved the <strong>${modeDescription}</strong> of the Pythagoras Jigsaw Puzzle and verified every right-angled triangle using <strong class="font-mono-num">a² + b² = c²</strong>.`;
+      document.getElementById('print-cert-date').textContent = record.date;
+      document.getElementById('print-cert-ref').textContent = record.ref;
+
+      const eqContainer = document.getElementById('print-cert-equations');
+      eqContainer.innerHTML = state.pieces.map(p => {
+        const eq = state.verifiedProofs[p.id] || { a: p.a, b: p.b, c: p.c };
+        return `<span class="px-2.5 py-1 rounded-lg border border-slate-300 bg-slate-50">${eq.a}² + ${eq.b}² = ${eq.c}²</span>`;
+      }).join('');
+    }
+
+    function printCertificate() {
+      if (!state.lockedRecipientName || !state.proven) return;
+      renderLockedCertificateUI();
+
+      const dynStyle = document.getElementById('dynamic-print-page-style');
+      if (dynStyle) {
+        dynStyle.textContent = '@media print { @page { size: A4 landscape; margin: 10mm; } }';
+      }
+      const certSheet = document.getElementById('print-certificate-sheet');
+      const wsSheet = document.getElementById('print-worksheet-sheet');
+      if (wsSheet) wsSheet.classList.remove('active-print-target');
+      if (certSheet) certSheet.classList.add('active-print-target');
+
+      window.print();
+    }
+
+    // =========================================================================
+    // PRINTABLE CLASSROOM WORKSHEETS — DOUBLE-SIDED CUT-OUT JIGSAW SHEETS
+    //   • Small puzzle → A4 portrait, Large puzzle → A3 portrait
+    //   • Side 1 = front of every piece, Side 2 = back of every piece
+    //     (the back of each piece is the mirror image of its front, printed
+    //     at the mirrored position so that "flip on long edge" lines it up)
+    //   • Pieces are separated, rotated freely and printed at the largest
+    //     "nice" scale at which they all still fit without touching
+    //   • Half of the pieces are printed mirrored relative to the intended
+    //     solution, so learners must turn them over
+    // =========================================================================
+
+    let worksheetState = {
+      option: 'small-a4',
+      seed: 1
+    };
+
+    const WS_OPTIONS = {
+      'small-a4': {
+        mode: 'small', pageName: 'A4', pageW: 210, pageH: 297,
+        margin: 8, footerH: 10, gap: 5, step: 3, fontK: 1,
+        scaleMax: 11, scaleMin: 3, scaleStep: 0.5,
+        challenge: 'Small Challenge'
+      },
+      'large-a3': {
+        mode: 'large', pageName: 'A3', pageW: 297, pageH: 420,
+        margin: 10, footerH: 12, gap: 6, step: 5, fontK: 1.3,
+        scaleMax: 1.0, scaleMin: 0.3, scaleStep: 0.05,
+        challenge: 'Master Challenge'
+      }
+    };
+
+    // Reference tilings (units): every block is "thin triangle + big triangle sharing the
+    // hypotenuse, plus one triangle in each remaining corner". Used only to know which way
+    // round (chirality) each piece must lie in the intended solution.
+    const WS_REFERENCE_BLOCKS = {
+      small: [
+        { ox: 0,   oy: 0,   w: 16,  h: 24,  p: 7,  y: 12, thin: 'S1',  big: 'S2',  top: 'S4',  bottom: 'S3'  }
+      ],
+      large: [
+        { ox: 0,   oy: 0,   w: 135, h: 264, p: 23, y: 84, thin: 'L2',  big: 'L4',  top: 'L3',  bottom: 'L1'  },
+        { ox: 135, oy: 0,   w: 80,  h: 120, p: 35, y: 60, thin: 'TR1', big: 'TR2', top: 'TR4', bottom: 'TR3' },
+        { ox: 135, oy: 120, w: 80,  h: 144, p: 17, y: 84, thin: 'BR4', big: 'BR2', top: 'BR3', bottom: 'BR1' }
+      ]
+    };
+
+    const wsHandednessCache = {};
+
+    /** Returns { pieceId: +1 | -1 } — chirality of each piece in the reference solution
+     *  (+1 = same way round as the canonical piece with leg a along +x and leg b along +y). */
+    function wsReferenceHandedness(mode) {
+      if (wsHandednessCache[mode]) return wsHandednessCache[mode];
+      const specs = mode === 'small' ? SMALL_MODE_PIECES : LARGE_MODE_PIECES;
+      const result = {};
+      WS_REFERENCE_BLOCKS[mode].forEach(blk => {
+        const tris = [
+          { id: blk.thin,   R: [0, 0],     P: [blk.p, 0], Q: [0, blk.h] },
+          { id: blk.big,    R: [blk.w, blk.y], P: [blk.p, 0], Q: [0, blk.h] },
+          { id: blk.top,    R: [blk.w, 0], P: [blk.p, 0], Q: [blk.w, blk.y] },
+          { id: blk.bottom, R: [blk.w, blk.h], P: [0, blk.h], Q: [blk.w, blk.y] }
+        ];
+        tris.forEach(t => {
+          const spec = specs.find(s => s.id === t.id);
+          const dP = Math.hypot(t.P[0] - t.R[0], t.P[1] - t.R[1]);
+          let pa = t.P, pb = t.Q;
+          if (Math.abs(dP - spec.a) > 1e-6) { pa = t.Q; pb = t.P; }
+          const cross = (pa[0] - t.R[0]) * (pb[1] - t.R[1]) - (pa[1] - t.R[1]) * (pb[0] - t.R[0]);
+          result[t.id] = cross >= 0 ? 1 : -1;
+        });
+      });
+      wsHandednessCache[mode] = result;
+      return result;
+    }
+
+    function wsMulberry32(a) {
+      return function () {
+        a |= 0; a = (a + 0x6D2B79F5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    // ---- Polygon helpers (convex polygons, millimetres) -------------------
+
+    function wsPointSegDist(p, a, b) {
+      const abx = b.x - a.x, aby = b.y - a.y;
+      const len2 = abx * abx + aby * aby;
+      let t = len2 > 0 ? ((p.x - a.x) * abx + (p.y - a.y) * aby) / len2 : 0;
+      t = Math.max(0, Math.min(1, t));
+      return Math.hypot(p.x - (a.x + t * abx), p.y - (a.y + t * aby));
+    }
+
+    function wsPolyDistance(P, Q) {
+      let d = Infinity;
+      for (const p of P) for (let i = 0; i < Q.length; i++) d = Math.min(d, wsPointSegDist(p, Q[i], Q[(i + 1) % Q.length]));
+      for (const q of Q) for (let i = 0; i < P.length; i++) d = Math.min(d, wsPointSegDist(q, P[i], P[(i + 1) % P.length]));
+      return d;
+    }
+
+    /** True when two convex polygons overlap or are closer than `gap`. */
+    function wsTooClose(P, Q, gap) {
+      let overlapping = true;
+      for (const poly of [P, Q]) {
+        for (let i = 0; i < poly.length; i++) {
+          const j = (i + 1) % poly.length;
+          const nx = -(poly[j].y - poly[i].y);
+          const ny = poly[j].x - poly[i].x;
+          const len = Math.hypot(nx, ny) || 1;
+          const ux = nx / len, uy = ny / len;
+          let minP = Infinity, maxP = -Infinity, minQ = Infinity, maxQ = -Infinity;
+          for (const v of P) { const d = v.x * ux + v.y * uy; if (d < minP) minP = d; if (d > maxP) maxP = d; }
+          for (const v of Q) { const d = v.x * ux + v.y * uy; if (d < minQ) minQ = d; if (d > maxQ) maxQ = d; }
+          const sep = Math.max(minQ - maxP, minP - maxQ);
+          if (sep >= gap) return false;
+          if (sep > 0) overlapping = false;
+        }
+      }
+      if (overlapping) return true;
+      return wsPolyDistance(P, Q) < gap;
+    }
+
+    /**
+     * Packs triangles (free rotation in 15° steps, no flipping) into a rectangular region so that
+     * every pair is at least `gap` apart. Bottom-left style first-fit search with a seeded order.
+     * Returns [{ id, pts }] in page coordinates, or null when the pieces do not fit.
+     */
+    function wsPackShapes(shapes, region, gap, step, rng, jitter) {
+      const regionW = region.x1 - region.x0;
+      const regionH = region.y1 - region.y0;
+      const angleOffset = Math.floor(rng() * 3) * 5;
+      const angles = [];
+      for (let a = 0; a < 360; a += 15) angles.push(a + angleOffset);
+
+      const triArea = pts => Math.abs((pts[1].x - pts[0].x) * (pts[2].y - pts[0].y) - (pts[1].y - pts[0].y) * (pts[2].x - pts[0].x)) / 2;
+      const order = shapes
+        .map(s => ({ s, key: triArea(s.local) * (1 + (rng() - 0.5) * jitter) }))
+        .sort((p, q) => q.key - p.key)
+        .map(o => o.s);
+
+      const placed = [];
+      for (const shape of order) {
+        let best = null;
+        for (const ang of angles) {
+          const rad = (ang * Math.PI) / 180;
+          const cos = Math.cos(rad), sin = Math.sin(rad);
+          const rot = shape.local.map(p => ({ x: p.x * cos - p.y * sin, y: p.x * sin + p.y * cos }));
+          const mnx = Math.min(...rot.map(p => p.x)), mny = Math.min(...rot.map(p => p.y));
+          const mxx = Math.max(...rot.map(p => p.x)), mxy = Math.max(...rot.map(p => p.y));
+          const base = rot.map(p => ({ x: p.x - mnx, y: p.y - mny }));
+          const w = mxx - mnx, h = mxy - mny;
+          if (w > regionW + 1e-6 || h > regionH + 1e-6) continue;
+
+          let found = null;
+          for (let y = region.y0; y <= region.y1 - h + 1e-6 && !found; y += step) {
+            if (best && y + h >= best.cost) break;
+            for (let x = region.x0; x <= region.x1 - w + 1e-6; x += step) {
+              let ok = true;
+              let cand = null;
+              for (const pl of placed) {
+                if (x > pl.maxX + gap || x + w < pl.minX - gap || y > pl.maxY + gap || y + h < pl.minY - gap) continue;
+                if (!cand) cand = base.map(p => ({ x: p.x + x, y: p.y + y }));
+                if (wsTooClose(cand, pl.pts, gap)) { ok = false; break; }
+              }
+              if (ok) {
+                found = { x, y, cost: (y + h) + 0.35 * (x + w) };
+                break;
+              }
+            }
+          }
+          if (found && (!best || found.cost < best.cost)) {
+            best = { ...found, pts: base.map(p => ({ x: p.x + found.x, y: p.y + found.y })), w, h };
+          }
+        }
+        if (!best) return null;
+        placed.push({
+          id: shape.id,
+          pts: best.pts,
+          minX: best.x, maxX: best.x + best.w, minY: best.y, maxY: best.y + best.h
+        });
+      }
+
+      // Centre the whole group inside the usable region (shifts every piece equally)
+      const gMinX = Math.min(...placed.map(p => p.minX)), gMaxX = Math.max(...placed.map(p => p.maxX));
+      const gMinY = Math.min(...placed.map(p => p.minY)), gMaxY = Math.max(...placed.map(p => p.maxY));
+      const shiftX = (region.x0 + region.x1) / 2 - (gMinX + gMaxX) / 2;
+      const shiftY = (region.y0 + region.y1) / 2 - (gMinY + gMaxY) / 2;
+      return placed.map(p => ({
+        id: p.id,
+        pts: p.pts.map(q => ({ x: q.x + shiftX, y: q.y + shiftY }))
+      }));
+    }
+
+    // ---- Header text -------------------------------------------------------
+
+    function wsWrapText(text, maxChars) {
+      const words = text.split(' ');
+      const lines = [];
+      let cur = '';
+      words.forEach(w => {
+        if ((cur + ' ' + w).trim().length > maxChars && cur) {
+          lines.push(cur);
+          cur = w;
+        } else {
+          cur = (cur + ' ' + w).trim();
+        }
+      });
+      if (cur) lines.push(cur);
+      return lines;
+    }
+
+    function wsFormatNumber(n) {
+      return String(Math.round(n * 100) / 100);
+    }
+
+    function wsInstructionLines(cfg, n, targetW, targetH, scaleMm, maxChars) {
+      const wMm = wsFormatNumber(targetW * scaleMm);
+      const hMm = wsFormatNumber(targetH * scaleMm);
+      const items = [
+        `1. Cut out all ${n} triangles. Some must be turned over — the back of each piece is its mirror image.`,
+        `2. Use a² + b² = c² to work out which sides fit together.`,
+        `3. Arrange all ${n} pieces, with no gaps or overlaps, into a ${targetW} × ${targetH} rectangle (1\u00A0unit\u00A0=\u00A0${wsFormatNumber(scaleMm)}\u00A0mm: ${wMm}\u00A0×\u00A0${hMm}\u00A0mm).`
+      ];
+      const lines = [];
+      items.forEach(t => {
+        const wrapped = wsWrapText(t, maxChars);
+        wrapped.forEach((ln, i) => lines.push(i === 0 ? ln : '    ' + ln));
+      });
+      return lines;
+    }
+
+    function wsHeaderMetrics(cfg, n, targetW, targetH) {
+      const k = cfg.fontK;
+      const fs = 3.4 * k;
+      const maxChars = Math.floor((cfg.pageW - cfg.margin * 2) / (fs * 0.52));
+            const lines = wsInstructionLines(cfg, n, targetW, targetH, cfg.mode === 'small' ? 10.5 : 1.05, maxChars);
+      const lead = 4.7 * k;
+      const firstBaseline = cfg.margin + 23.5 * k;
+      const headerH = firstBaseline + (lines.length - 1) * lead + 5 * k;
+      return { fs, maxChars, lead, firstBaseline, headerH };
+    }
+
+    // ---- Layout (scale search + packing + flipped half) --------------------
+
+    const wsLayoutCache = {};
+    const wsScaleHint = {};
+
+    function wsGetLayout(optKey, seed) {
+      const cacheKey = `${optKey}|${seed}`;
+      if (wsLayoutCache[cacheKey]) return wsLayoutCache[cacheKey];
+
+      const cfg = WS_OPTIONS[optKey];
+      const specs = cfg.mode === 'small' ? SMALL_MODE_PIECES : LARGE_MODE_PIECES;
+      const targetW = cfg.mode === 'small' ? 16 : 215;
+      const targetH = cfg.mode === 'small' ? 24 : 264;
+      const ref = wsReferenceHandedness(cfg.mode);
+      const header = wsHeaderMetrics(cfg, specs.length, targetW, targetH);
+
+      // Choose exactly half of the pieces to be printed mirrored (i.e. they must be flipped over)
+      const flipRng = wsMulberry32(seed * 7919 + 17);
+      const idsShuffled = specs.map(s => s.id);
+      for (let i = idsShuffled.length - 1; i > 0; i--) {
+        const j = Math.floor(flipRng() * (i + 1));
+        [idsShuffled[i], idsShuffled[j]] = [idsShuffled[j], idsShuffled[i]];
+      }
+      const flippedIds = new Set(idsShuffled.slice(0, Math.floor(specs.length / 2)));
+
+      const region = {
+        x0: cfg.margin,
+        x1: cfg.pageW - cfg.margin,
+        y0: header.headerH,
+        y1: cfg.pageH - cfg.footerH
+      };
+
+      const scales = [];
+      for (let s = cfg.scaleMax; s >= cfg.scaleMin - 1e-9; s -= cfg.scaleStep) scales.push(Math.round(s * 1000) / 1000);
+      let startIdx = wsScaleHint[optKey] || 0;
+
+      let result = null;
+      for (let si = startIdx; si < scales.length && !result; si++) {
+        const scale = scales[si];
+        const shapes = specs.map(spec => {
+          const hand = flippedIds.has(spec.id) ? -ref[spec.id] : ref[spec.id];
+          return {
+            id: spec.id,
+            local: [
+              { x: 0, y: 0 },
+              { x: hand * spec.a * scale, y: 0 },
+              { x: 0, y: spec.b * scale }
+            ]
+          };
+        });
+        for (let att = 0; att < 12 && !result; att++) {
+          const rng = wsMulberry32(seed * 131 + att * 17 + 5);
+          const jitter = (att === 0 && seed === 0) ? 0 : 0.5;
+          const packed = wsPackShapes(shapes, region, cfg.gap, cfg.step, rng, jitter);
+          if (packed) {
+            result = { scale, packed, hands: Object.fromEntries(shapes.map(s => [s.id, Math.sign(s.local[1].x)])) };
+            if (wsScaleHint[optKey] === undefined || si < wsScaleHint[optKey]) wsScaleHint[optKey] = si;
+          }
+        }
+      }
+
+      const layout = result
+        ? { cfg, header, region, targetW, targetH, scale: result.scale, packed: result.packed, flippedIds, specs, ok: true }
+        : { cfg, header, region, targetW, targetH, scale: scales[scales.length - 1], packed: [], flippedIds, specs, ok: false };
+      wsLayoutCache[cacheKey] = layout;
+      return layout;
+    }
+
+    // ---- SVG rendering -----------------------------------------------------
+
+    function wsEscape(s) {
+      return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    /** Lighter version of an on-screen piece colour (blended towards white) to save toner. */
+    function wsLightFill(hex, mix = 0.55) {
+      const n = parseInt(hex.replace('#', ''), 16);
+      const ch = [(n >> 16) & 255, (n >> 8) & 255, n & 255]
+        .map(c => Math.round(c + (255 - c) * mix).toString(16).padStart(2, '0'));
+      return '#' + ch.join('');
+    }
+
+    /** Draws one triangle (verts v[0]=right angle, v[1]=end of leg a, v[2]=end of leg b). */
+    function wsPieceSVG(spec, v, cfg) {
+      const k = cfg.fontK;
+      const ptsStr = v.map(pt => `${pt.x.toFixed(2)},${pt.y.toFixed(2)}`).join(' ');
+
+      const lenA = Math.hypot(v[1].x - v[0].x, v[1].y - v[0].y) || 1;
+      const lenB = Math.hypot(v[2].x - v[0].x, v[2].y - v[0].y) || 1;
+      const u1x = (v[1].x - v[0].x) / lenA, u1y = (v[1].y - v[0].y) / lenA;
+      const u2x = (v[2].x - v[0].x) / lenB, u2y = (v[2].y - v[0].y) / lenB;
+      const mSize = Math.min(3.6 * k, Math.max(1.6, Math.min(lenA, lenB) * 0.2));
+      const m1 = `${(v[0].x + u1x * mSize).toFixed(2)},${(v[0].y + u1y * mSize).toFixed(2)}`;
+      const m2 = `${(v[0].x + u1x * mSize + u2x * mSize).toFixed(2)},${(v[0].y + u1y * mSize + u2y * mSize).toFixed(2)}`;
+      const m3 = `${(v[0].x + u2x * mSize).toFixed(2)},${(v[0].y + u2y * mSize).toFixed(2)}`;
+
+      const cx = (v[0].x + v[1].x + v[2].x) / 3;
+      const cy = (v[0].y + v[1].y + v[2].y) / 3;
+
+      const showA = spec.hiddenEdge !== 0;
+      const showB = spec.hiddenEdge !== 1;
+      const showC = spec.hiddenEdge !== 2;
+      const edges = [
+        { p1: v[0], p2: v[1], label: String(spec.a), show: showA },
+        { p1: v[1], p2: v[2], label: String(spec.c), show: showC },
+        { p1: v[2], p2: v[0], label: String(spec.b), show: showB }
+      ];
+
+      const labelFont = 4.1 * k;
+      const labelsSVG = edges.map(e => {
+        if (!e.show) return '';
+        const edgeLen = Math.hypot(e.p2.x - e.p1.x, e.p2.y - e.p1.y);
+        if (edgeLen < 8) return '';
+        const mx = (e.p1.x + e.p2.x) / 2, my = (e.p1.y + e.p2.y) / 2;
+        const toCx = cx - mx, toCy = cy - my;
+        const dC = Math.hypot(toCx, toCy) || 1;
+        const inset = Math.min(3.4 * k, dC * 0.36);
+        const lx = mx + (toCx / dC) * inset;
+        const ly = my + (toCy / dC) * inset;
+        let ang = (Math.atan2(e.p2.y - e.p1.y, e.p2.x - e.p1.x) * 180) / Math.PI;
+        if (ang > 90 || ang < -90) ang += 180;
+        return `<g transform="translate(${lx.toFixed(2)},${ly.toFixed(2)}) rotate(${ang.toFixed(1)})">
+          <text x="0" y="0" text-anchor="middle" dominant-baseline="central" font-family="JetBrains Mono, monospace" font-weight="700"
+            font-size="${labelFont.toFixed(2)}" stroke="#ffffff" stroke-width="${(0.9 * k).toFixed(2)}" paint-order="stroke" fill="#0f172a">${wsEscape(e.label)}</text>
+        </g>`;
+      }).join('');
+
+      return `<g>
+        <polygon points="${ptsStr}" fill="${wsLightFill(spec.color.fill)}" stroke="#0f172a" stroke-width="${(0.5 * Math.sqrt(k)).toFixed(2)}" stroke-linejoin="round"/>
+        <polyline points="${m1} ${m2} ${m3}" fill="none" stroke="#0f172a" stroke-width="0.3"/>
+        ${labelsSVG}
+      </g>`;
+    }
+
+    function wsSideSVG(layout, side) {
+      const { cfg, header, scale, packed, targetW, targetH, specs } = layout;
+      const W = cfg.pageW, H = cfg.pageH, k = cfg.fontK, m = cfg.margin;
+      const n = specs.length;
+      const isFront = side === 1;
+      const sub = `${cfg.challenge} · ${n} pieces · ${cfg.pageName} · Side ${side} of 2`;
+
+      let piecesSVG = '';
+      packed.forEach(item => {
+        const spec = specs.find(s => s.id === item.id);
+        // Back of the sheet = mirror image across the vertical centre line (flip on long edge)
+        const v = isFront ? item.pts : item.pts.map(p => ({ x: W - p.x, y: p.y }));
+        piecesSVG += wsPieceSVG(spec, v, cfg);
+      });
+
+      const lines = wsInstructionLines(cfg, n, targetW, targetH, scale, header.maxChars);
+      let headerBody = '';
+      if (isFront) {
+        headerBody = lines.map((ln, i) =>
+          `<text x="${m}" y="${(header.firstBaseline + i * header.lead).toFixed(2)}" xml:space="preserve" font-family="Inter, sans-serif" font-weight="500" font-size="${header.fs.toFixed(2)}" fill="#334155">${wsEscape(ln)}</text>`
+        ).join('');
+      } else {
+        const wMm = wsFormatNumber(targetW * scale), hMm = wsFormatNumber(targetH * scale);
+        const backLines = wsWrapText(
+          `This is the back of the pieces on Side 1 — every piece is the mirror image of its front and shows the same side lengths. ` +
+          `Target rectangle: ${targetW} × ${targetH} units (1\u00A0unit\u00A0=\u00A0${wsFormatNumber(scale)}\u00A0mm: ${wMm}\u00A0×\u00A0${hMm}\u00A0mm). ` +
+          `Print double-sided, flipping on the long edge.`, header.maxChars);
+        headerBody = backLines.map((ln, i) =>
+          `<text x="${m}" y="${(header.firstBaseline + i * header.lead).toFixed(2)}" font-family="Inter, sans-serif" font-weight="500" font-size="${header.fs.toFixed(2)}" fill="#334155">${wsEscape(ln)}</text>`
+        ).join('');
+      }
+
+      const nameBlock = isFront
+        ? `<text x="${(W - m - 68 * k).toFixed(2)}" y="${(m + 14.5 * k).toFixed(2)}" font-family="Inter, sans-serif" font-weight="600" font-size="${(3.9 * k).toFixed(2)}" fill="#334155">Name:</text>
+           <line x1="${(W - m - 54 * k).toFixed(2)}" y1="${(m + 14.5 * k).toFixed(2)}" x2="${W - m}" y2="${(m + 14.5 * k).toFixed(2)}" stroke="#334155" stroke-width="0.3"/>`
+        : '';
+
+      const failNote = layout.ok ? '' :
+        `<text x="${W / 2}" y="${H / 2}" text-anchor="middle" font-family="Inter, sans-serif" font-size="${5 * k}" fill="#b91c1c">Could not fit all pieces on this page size.</text>`;
+
+      return `<svg viewBox="0 0 ${W} ${H}" class="w-full h-auto block bg-white" style="width:100%;height:100%;display:block;background:#fff" xmlns="http://www.w3.org/2000/svg">
+        <rect x="0" y="0" width="${W}" height="${H}" fill="#ffffff"/>
+        <text x="${m}" y="${(m + 8 * k).toFixed(2)}" font-family="Inter, sans-serif" font-weight="800" font-size="${(8 * k).toFixed(2)}" fill="#0f172a">Pythagoras Jigsaw Puzzle</text>
+        <text x="${m}" y="${(m + 14.5 * k).toFixed(2)}" font-family="Inter, sans-serif" font-weight="600" font-size="${(3.9 * k).toFixed(2)}" fill="#4f46e5">${wsEscape(sub)}</text>
+        ${nameBlock}
+        <line x1="${m}" y1="${(m + 18 * k).toFixed(2)}" x2="${W - m}" y2="${(m + 18 * k).toFixed(2)}" stroke="#cbd5e1" stroke-width="0.4"/>
+        ${headerBody}
+        <line x1="${m}" y1="${header.headerH.toFixed(2)}" x2="${W - m}" y2="${header.headerH.toFixed(2)}" stroke="#cbd5e1" stroke-width="0.4"/>
+        ${piecesSVG}
+        ${failNote}
+        <text x="${W / 2}" y="${H - 5 * k}" text-anchor="middle" font-family="Inter, sans-serif" font-weight="500" font-size="${(2.9 * k).toFixed(2)}" fill="#64748b">✂ Cut along the solid outlines · Side ${side} of 2 · Print double-sided, flip on long edge</text>
+      </svg>`;
+    }
+
+    function buildWorksheetPages(option, seed = 1) {
+      const layout = wsGetLayout(option, seed);
+      return {
+        layout,
+        front: wsSideSVG(layout, 1),
+        back: wsSideSVG(layout, 2)
+      };
+    }
+
+    // ---- Modal / print wiring ----------------------------------------------
+
+    function openWorksheetModal() {
+      const modal = document.getElementById('worksheet-modal');
+      modal.style.display = 'flex';
+      modal.classList.remove('hidden');
+      selectWorksheetOption(worksheetState.option);
+    }
+
+    function closeWorksheetModal() {
+      const modal = document.getElementById('worksheet-modal');
+      if (!modal) return;
+      modal.classList.add('hidden');
+      modal.style.display = 'none';
+    }
+
+    function reshuffleWorksheetPreview() {
+      worksheetState.seed = (worksheetState.seed + 1) % 997;
+      selectWorksheetOption(worksheetState.option);
+    }
+
+    function wsRenderPrintPages(pages) {
+      const cfg = pages.layout.cfg;
+      // Slightly under the true page height so rounding never spills onto a blank third page
+      const pageStyle = `width:${cfg.pageW}mm;height:${cfg.pageH - 1}mm;`;
+      document.getElementById('print-worksheet-container').innerHTML =
+        `<div class="ws-page" style="${pageStyle}">${pages.front}</div>` +
+        `<div class="ws-page ws-page-last" style="${pageStyle}">${pages.back}</div>`;
+    }
+
+    function selectWorksheetOption(option) {
+      worksheetState.option = option;
+
+      ['small-a4', 'large-a3'].forEach(opt => {
+        const btn = document.getElementById(`ws-opt-${opt}`);
+        if (!btn) return;
+        btn.className = opt === option
+          ? 'text-left p-3.5 rounded-2xl border-2 border-indigo-600 bg-indigo-50/70 transition flex flex-col justify-between'
+          : 'text-left p-3.5 rounded-2xl border-2 border-slate-200 bg-white hover:border-slate-300 transition flex flex-col justify-between';
+      });
+
+      const cfg = WS_OPTIONS[option];
+      const captionEl = document.getElementById('ws-preview-caption');
+      const tipEl = document.getElementById('ws-paper-tip');
+      tipEl.textContent = `${cfg.pageName} Portrait`;
+
+      const previewBox = document.getElementById('ws-live-preview-box');
+      previewBox.innerHTML = '<div class="py-10 text-center text-xs font-semibold text-slate-500">Arranging pieces…</div>';
+
+      // Let the "Arranging pieces…" message paint before the packing search runs
+      setTimeout(() => {
+        if (worksheetState.option !== option) return;
+        const pages = buildWorksheetPages(option, worksheetState.seed);
+        const L = pages.layout;
+        const n = L.specs.length;
+        const wMm = wsFormatNumber(L.targetW * L.scale);
+        const hMm = wsFormatNumber(L.targetH * L.scale);
+        captionEl.textContent =
+          `${cfg.challenge} (${n} pieces) · ${cfg.pageName} portrait, double-sided · 1 unit = ${wsFormatNumber(L.scale)} mm · rectangle ${wMm} × ${hMm} mm · ${L.flippedIds.size} of ${n} pieces printed mirrored`;
+        previewBox.innerHTML = `
+          <div class="grid grid-cols-2 gap-2">
+            <figure class="m-0">
+              <figcaption class="text-[11px] font-bold text-slate-600 text-center mb-1">Side 1 (front)</figcaption>
+              <div class="border border-slate-300 bg-white shadow-sm" style="aspect-ratio:${cfg.pageW}/${cfg.pageH}">${pages.front}</div>
+            </figure>
+            <figure class="m-0">
+              <figcaption class="text-[11px] font-bold text-slate-600 text-center mb-1">Side 2 (back)</figcaption>
+              <div class="border border-slate-300 bg-white shadow-sm" style="aspect-ratio:${cfg.pageW}/${cfg.pageH}">${pages.back}</div>
+            </figure>
+          </div>`;
+        wsRenderPrintPages(pages);
+      }, 20);
+    }
+
+    function printSelectedWorksheet() {
+      const option = worksheetState.option;
+      const pages = buildWorksheetPages(option, worksheetState.seed);
+      wsRenderPrintPages(pages);
+
+      const cfg = pages.layout.cfg;
+      const dynStyle = document.getElementById('dynamic-print-page-style');
+      if (dynStyle) {
+        dynStyle.textContent = `@media print { @page { size: ${cfg.pageName} portrait; margin: 0; } }`;
+      }
+
+      const certSheet = document.getElementById('print-certificate-sheet');
+      const wsSheet = document.getElementById('print-worksheet-sheet');
+      if (certSheet) certSheet.classList.remove('active-print-target');
+      if (wsSheet) wsSheet.classList.add('active-print-target');
+
+      window.print();
+    }
+
+    function toggleHelpModal(show) {
+      const modal = document.getElementById('help-modal');
+      if (show) modal.classList.remove('hidden');
+      else modal.classList.add('hidden');
+    }
+
+    // Keyboard controls for precision rotation & flipping
+    window.addEventListener('keydown', (e) => {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+      const selected = getSelectedPiece();
+      if (!selected) return;
+
+      if (e.key === 'f' || e.key === 'F') {
+        e.preventDefault();
+        flipSelectedPiece();
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        nudgeRotation(e.shiftKey ? -15 : -2);
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        nudgeRotation(e.shiftKey ? 15 : 2);
+      } else if (e.key === 'r' || e.key === 'R') {
+        e.preventDefault();
+        nudgeRotation(90);
+      }
+    });
+
+    // Event Listeners
+    canvas.addEventListener('mousedown', onPointerDown);
+    window.addEventListener('mousemove', onPointerMove);
+    window.addEventListener('mouseup', onPointerUp);
+    canvas.addEventListener('dblclick', onDoubleClick);
+
+    canvas.addEventListener('touchstart', onPointerDown, { passive: false });
+    window.addEventListener('touchmove', onPointerMove, { passive: false });
+    window.addEventListener('touchend', onPointerUp);
+
+    window.addEventListener('resize', () => {
+      updateLayoutMetrics(true);
+      evaluateBoardGeometry();
+      render();
+    });
+
+    if (typeof ResizeObserver !== 'undefined' && container) {
+      const ro = new ResizeObserver(() => {
+        updateLayoutMetrics(true);
+        evaluateBoardGeometry();
+        render();
+      });
+      ro.observe(container);
+    }
+
+    // Start the app reliably as soon as the DOM is ready
+    function initApp() {
+      loadCertificatePersistence();
+      closeProofModal();
+      setMode('small');
+      requestAnimationFrame(() => {
+        updateLayoutMetrics(true);
+        evaluateBoardGeometry();
+        render();
+      });
+    }
+
+    if (document.readyState === 'loading') {
+      window.addEventListener('DOMContentLoaded', initApp);
+    } else {
+      initApp();
+    }
+  </script>
+<script src="https://nugget-maths.co.nz/notice.js" defer></script>
+</body>
+</html>
